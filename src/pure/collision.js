@@ -1,5 +1,6 @@
 import { L,point,deltaS,wrapS,radius,straight } from './circuit.js'
 import {waterWidth,duneHeight,biomes,sectionWidth,ease} from './biomes.js'
+import {collectorSpires,gantries} from './solarisLayout.js'
 import {railHeight} from './cityLayout.js'
 import {closedSpline} from './spline.js'
 import { clamp } from './camera.js'
@@ -40,6 +41,9 @@ export function colliders(layout){
     const w={tower:38,jelly:19,obelisk:68,focus:22,tether:28}[p.kind]
     items.push(obb(p.kind,p.s,p.lateral,w,w,0,p.height))
   }
+  // The cruise camera can rise above the vehicle's altitude limit.
+  for(const g of gantries)items.push(obb('gantry',g.s,0,g.span,14,g.bottom,95))
+  for(const t of collectorSpires)items.push(obb('collector',t.s,t.lateral,2*t.halfWidth,2*t.halfDepth,0,t.height))
   return items
 }
 function local(p,b){

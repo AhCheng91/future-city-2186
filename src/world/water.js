@@ -56,10 +56,22 @@ export function canal(scene) {
         vec3 ray=reflect(-view,normal);
         vec3 color=mix(deep,sky*.42,.19+f*.46+wave.y*.13);
         if(useMirror) {
-          vec2 uv=proj.xy/proj.w*.5+.5;
+          float camDist=length(cameraPosition-world);
+          float farFade=smoothstep(60.,240.,camDist);
           vec2 perturb=wave*vec2(.023,.046)*(.2+min(1.,view.y*5.));
-          vec3 mirror=texture2D(reflection,clamp(uv+perturb,.001,.999)).rgb;
-          color=mix(deep*.72,mirror*mix(vec3(.54,.67,.79),vec3(.82,.73,.62),heat),.56+.39*f);
+          vec2 uv=proj.xy/proj.w*.5+.5+perturb*(1.+.24*farFade);
+          vec3 mirror=texture2D(reflection,uv).rgb;
+          if(farFade>.001){
+            // A narrow vertical lobe stretches distant glints along the water.
+            vec2 spread=vec2(.0015,.009)*farFade;
+            vec3 sides=texture2D(reflection,uv-spread).rgb+texture2D(reflection,uv+spread).rgb;
+            mirror=mix(mirror,.5*sides,.62*farFade);
+            // Scale all channels together to keep the reflected light's hue.
+            float peak=max(mirror.r,max(mirror.g,mirror.b));
+            mirror/=1.+1.5*farFade*max(0.,peak-.32);
+          }
+          float weight=(.56+.39*f)*mix(1.,.75,farFade);
+          color=mix(deep*.72,mirror*mix(vec3(.54,.67,.79),vec3(.82,.73,.62),heat),weight);
           float glitter=pow(max(0.,dot(ray,lightDir)),780.);
           color+=glitter*sun*1.55*(1.-rain);
         }

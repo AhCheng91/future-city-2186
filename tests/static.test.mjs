@@ -19,12 +19,12 @@ const sources={
   'world/volumetric':['AdditiveBlending','ShaderMaterial','noise'],
   'world/textures':['MeshStandardMaterial','CanvasTexture','normalMap','roughnessMap','metalnessMap','emissiveMap','SRGBColorSpace'],
   'world/sky':['PMREMGenerator','fromScene','aurora','stars','biome','scene.environment'],
-  'world/water':['fragmentShader','reflection','ripples'],
+  'world/water':['fragmentShader','reflection','ripples','camDist','farFade'],
   'fx/planarReflection':['WebGLRenderTarget','mirror','renderer.render'],
   'fx/atmosphere':['FogExp2','level','haze'],
   'world/hoverCar':['Mach','diamondEnergy','AdditiveBlending','afterburners','rimLight'],
   'world/ringFx':['SHOCK_WAVES','new T.InstancedMesh','streaks','mulberry32','spawnShock'],
-  'world/rings':['new T.InstancedMesh','ringEffects'],
+  'world/rings':['new T.InstancedMesh','ringEffects','uMirror'],
   'app':['afterburnerState','speedLineIntensity','fovTarget','exposurePulse'],
   'fx/dof':['speedFx','rays','DepthTexture','HalfFloatType','circle','tonemapping_fragment','colorspace_fragment']
 }
@@ -46,11 +46,14 @@ test('源码无远程资源和外部图片加载',()=>{
 })
 test('版本号与测试脚本',()=>{
   const pkg=JSON.parse(read('package.json'))
-  assert.equal(pkg.version,'3.2.0');assert.equal(pkg.scripts.test,'node --test tests/*.test.mjs')
+  const lock=JSON.parse(read('package-lock.json'))
+  assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version)
+  assert.equal(pkg.version,'3.2.1');assert.equal(pkg.scripts.test,'node --test tests/*.test.mjs')
 })
 test('三种天气、飞行与壁纸按钮',()=>{
   const s=read('index.html')
-  for(const t of ['晴晨','雾霭黄昏','霓虹雨夜','▲ 上升','▼ 下降','⚡ 冲刺','↻ 重开','👁','♪'])assert.ok(s.includes(t))
+  for(const t of ['晴晨','雾霭黄昏','霓虹雨夜','▲ 上升','▼ 下降','⚡ 冲刺','↻ 重开','巡航','拖动调整视角 · 双指缩放 · 轻点切机位','👁','♪'])assert.ok(s.includes(t))
+  assert.ok(s.includes('<b id="passed">0/40</b>'))
   assert.match(s,/id="fps">--/);assert.doesNotMatch(s,/<audio/i)
 })
 test('音频与持久存储',()=>{
@@ -91,19 +94,20 @@ test('连击提示初始隐藏，双激波与流光各使用一批实例',()=>{
   assert.equal(read('src/world/ringFx.js').match(/new T\.InstancedMesh/g).length,2)
   assert.equal(read('src/world/rings.js').match(/new T\.InstancedMesh/g).length,1)
 })
-test('v3.2 五张截图、特效时序、预算与完整浏览器验收',async()=>{
+test('v3.2.1 六张截图、特效时序、预算与完整浏览器验收',async()=>{
   await import('../scripts/verify.mjs')
   const {controls,screenshots}=JSON.parse(read('screenshots/report.json'))
-  assert.ok(controls.passed>=94&&controls.passed===Object.keys(controls.checks).length)
+  assert.ok(controls.passed>=105&&controls.passed===Object.keys(controls.checks).length)
   assert.deepEqual(screenshots.map(s=>s.file),[
-    '01-mobile-corridor-neon-v32.png','02-mobile-turbo-afterburner-v32.png','03-mobile-ring-shockwave-v32.png',
-    '04-mobile-corridor-solaris-v32.png','05-desktop-corridor-v32.png'
+    '01-mobile-corridor-neon-v321.png','02-mobile-turbo-afterburner-v321.png','03-mobile-ring-shockwave-v321.png',
+    '04-mobile-corridor-solaris-v321.png','05-mobile-cinematic-roam-v321.png','06-desktop-corridor-v321.png'
   ])
   assert.ok(screenshots.every(s=>!s.drawerOpen&&s.triangles<=380000))
   assert.equal(screenshots[0].biome,'neon')
   assert.equal(screenshots[1].fx.afterburnerLength,3)
   assert.equal(screenshots[2].fx.pingVisible,true)
   assert.equal(screenshots[3].biome,'solaris')
-  const desktop=screenshots[4]
+  assert.equal(screenshots[4].mode,'orbit')
+  const desktop=screenshots[5]
   assert.deepEqual([desktop.width,desktop.height],[1280,720])
 })

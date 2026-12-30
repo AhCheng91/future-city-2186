@@ -6,7 +6,7 @@ import { accelerate } from '../pure/turbo.js'
 import { joystick } from './joystick.js'
 
 export function driveController(layout,onTurbo){
-  const car={}, physics=collision(colliders(layout))
+  const car={}, boxes=colliders(layout), physics=collision(boxes)
   const stick=joystick(document.querySelector('#joystick'))
   const keys=new Set(), holds=new Map()
   const keyboard=['KeyW','ArrowUp','KeyS','ArrowDown','KeyA','ArrowLeft','KeyD','ArrowRight','KeyF','KeyB',...Object.keys(liftKeys)]
@@ -43,7 +43,7 @@ export function driveController(layout,onTurbo){
   }
   const key=(a,b)=>+(keys.has(a)||keys.has(b))
   function enable(on){
-    enabled=on;release();stick.enable(on)
+    enabled=on;target=null;release();stick.enable(on)
     if(!on)car.speed=car.vl=car.vy=car.power=0
   }
   function position(){
@@ -79,6 +79,6 @@ export function driveController(layout,onTurbo){
     position()
     return impact
   }
-  return {car,step,place,position,reset,release,enable,physics,axes:stick.axes,
+  return {car,step,place,position,reset,release,enable,physics,boxes,axes:stick.axes,
     target:m=>{target=heightLimit(m)},setSpeed:s=>{if(enabled)car.speed=70*clamp(s,0,1)}}
 }

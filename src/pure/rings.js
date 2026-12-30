@@ -3,18 +3,15 @@ import {wrapS,deltaS,point,L} from './circuit.js'
 import {biomeAt} from './biomes.js'
 import {reward} from './turbo.js'
 export const RING_HIT_RADIUS=10.5,MAGNET_RANGE=14.5,MAGNET_PULL=8
-export const RING_COUNT=88,RING_SPACING=L/RING_COUNT
-// Phase separates the grid from the two straight-ahead gates. The longer
-// waves start after the second bridge, with matching flat troughs at the seam.
+export const RING_COUNT=40,RING_SPACING=L/RING_COUNT,RING_PHASE=60
+// Two shallow crests put the troughs under the decks. Four longer waves
+// join them at rest at ring 7 and again at the circuit seam.
 export const rings=Array.from({length:RING_COUNT},(_,id)=>{
-  const s=43+id*RING_SPACING
-  const turn=2*Math.PI/RING_COUNT
-  const wave=id<16?id/8:(id-16)/18
-  const height=id<16?20:46+2*Math.cos((id-25)*turn)
-  const alt=4+height*Math.abs(Math.sin(Math.PI*wave))**2.2
-  // Ease out to the left of the dome gate over four gaps on either side.
-  const detour=Math.abs(id-23)<4?Math.cos((id-23)*Math.PI/8)**2:0
-  const lateral=7.6*Math.sin(6*turn*id)-17*detour
+  const s=RING_PHASE+id*RING_SPACING
+  const angle=2*Math.PI*id/RING_COUNT
+  const alt=4+(id<7 ? 16*Math.sin(Math.PI*id/3.5)**2
+    : 49*Math.abs(Math.sin(4*Math.PI*(id-7)/(RING_COUNT-7)))**2.3)
+  const lateral=8*Math.sin(4*angle)+1.5*Math.sin(7*angle)
   return Object.freeze({id,s,lateral,alt,radius:7,hitRadius:RING_HIT_RADIUS,
     biome:biomeAt(s).id,tier:alt<=5.2?'water':alt<=9.5?'bridge':alt<=32?'mid':'high'})
 })

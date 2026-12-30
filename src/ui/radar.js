@@ -35,7 +35,7 @@ export function radar(){
     dots.forEach((p,i)=>{
       const ahead=(i-game.ringIndex+dots.length)%dots.length
       if(!ahead)return
-      if(ahead<=7&&game.armed[i])circle(p,.77,ahead<4?'#fff':'#abffff')
+      if(ahead<=6&&game.armed[i])circle(p,.77,ahead<4?'#fff':'#abffff')
       else circle(p,.57,game.armed[i]?'#e0f9ff61':'#354d7052')
     })
     const target=dots[game.ringIndex]

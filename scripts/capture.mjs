@@ -90,8 +90,24 @@ async function photo(name,code=''){
   const {afterburner,speedLine,shockAge,shockActive,shockWaves,streaks,rimFlash,ping,exposurePulse}=state.fx
   const fx={afterburnerLength:afterburner.lengthScale,fov,speedLine,shockAge,shockActive,shockWaves,streaks,
     rimFlash,pingVisible:ping.visible,turbo,boost,exposurePulse}
+  assert.equal(state.fx.fov,fov)
+  assert.equal(state.fx.boost,boost)
+  assert.equal(state.fx.turbo,turbo)
+  assert.equal(state.fx.afterburnerLength,turbo||boost?3:1)
+  assert.ok(speedLine>=0&&speedLine<=1)
+  assert.ok(!hudHidden&&weather==='morning'&&quality==='balanced'&&Object.values(effective).every(Boolean))
+  let cinematic
+  if(name.startsWith('05')){
+    assert.equal(mode,'orbit')
+    assert.ok(state.cinematic?.active&&state.cinematic.clearance>=1.5)
+    const {preset,index,elapsed,blend,clearance}=state.cinematic
+    assert.ok(Number.isInteger(index)&&index>=0&&index<5)
+    assert.equal(['skim','side','hero','aerial','orbit'][index],preset)
+    assert.ok(elapsed>=.8&&blend===1)
+    cinematic={preset,index,elapsed,blend,clearance}
+  }
   const stats=imageStats(png,width,height,file)
-  report.screenshots.push({file,width,height,fx,stats,drawCalls,triangles,mode,weather,quality,effective,time,
+  report.screenshots.push({file,width,height,fx,cinematic,stats,drawCalls,triangles,mode,weather,quality,effective,time,
     s,lateral,speed,altitude,ringIndex,ringsPassed,nextRingDistance,combo,score,boost,turbo,turboCharge,
     biome,biomeName,biomeFrom,biomeTo,biomeMix,district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov,
     volumePercent:state.audio.volumePercent})
@@ -105,7 +121,7 @@ async function photo(name,code=''){
     assert.equal(biome,'neon')
     assert.ok(s>=150&&s<=1000)
   }
-  if(name.startsWith('02'))assert.ok(state.turbo>0&&fx.afterburnerLength===3&&fx.speedLine>.5&&fov>84)
+  if(name.startsWith('02'))assert.ok(biome==='neon'&&state.turbo>0&&fx.afterburnerLength===3&&fx.speedLine>.5&&fov>84)
   if(name.startsWith('03')){
     assert.ok(fx.shockActive&&fx.shockAge>=.08&&fx.shockAge<=.16&&fx.shockWaves===2&&fx.streaks>0)
     assert.ok(fx.rimFlash>0&&fx.pingVisible&&await evaluate("!document.querySelector('#comboPing').hidden"))
@@ -153,16 +169,18 @@ try{
   Object.assign(report,{circuitLength:initial.circuitLength,ringCount:initial.ringsTotal,biomeCount:initial.biomes.length,distinctBiomes:initial.biomes})
   if(!check){
     const pose=(s,alt,speed,lateral=0)=>hero+`;c.teleport({s:${s},alt:${alt},speed:${speed},lateral:${lateral}})`
-    await photo('01-mobile-corridor-neon-v32',pose(613,25,32,-8.5))
-    await photo('02-mobile-turbo-afterburner-v32',pose(493,14,68,-6)+
+    await photo('01-mobile-corridor-neon-v321',pose(685,15.5,32,-4.25))
+    await photo('02-mobile-turbo-afterburner-v321',pose(515,16,68,-1)+
       ';c.giveTurboCharge(100);c.triggerTurbo();c.advance(.38)')
-    await photo('03-mobile-ring-shockwave-v32',hero+`;c.teleport({s:570})
+    await photo('03-mobile-ring-shockwave-v321',hero+`;c.teleport({s:570})
       const r=c.state().nextRing
       c.teleport({s:r.s-.1,alt:r.alt+5.7,lateral:r.lateral+3.1,speed:12})
       c.advance(.1)`)
-    await photo('04-mobile-corridor-solaris-v32',pose(2692,11,30,-6))
+    await photo('04-mobile-corridor-solaris-v321',pose(2541,7.2,30,7.8))
+    await photo('05-mobile-cinematic-roam-v321',hero+`;
+      c.setMode('orbit');c.teleport({s:610,alt:19,lateral:-1});c.setShot('side');c.advance(1.2)`)
     await metrics(false)
-    await photo('05-desktop-corridor-v32',pose(2736,15,34,-4))
+    await photo('06-desktop-corridor-v321',pose(2759,17,34,1))
   }
   if(!quick){
     await metrics(true)

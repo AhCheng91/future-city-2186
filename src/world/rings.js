@@ -9,7 +9,7 @@ export function gates(scene){
   const time={value:0},fog={value:0},wave={value:0}
   const mat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
-    uniforms:{time,fog,wave},
+    uniforms:{time,fog,wave,uMirror:{value:1}},
     vertexShader:`
       attribute vec2 state;
       varying vec2 v,mode;
@@ -29,7 +29,7 @@ export function gates(scene){
       }`,
     fragmentShader:`
       varying vec2 v,mode; varying vec3 tint; varying float visibility,level;
-      uniform float time;
+      uniform float time,uMirror;
       void main(){
         if(level<0.)discard;
         float r=length(v),d=abs(r-1.),a=atan(v.y,v.x);
@@ -53,11 +53,15 @@ export function gates(scene){
         col*=mix(vec3(1.),hue*mix(vec3(1.),hue,.62*core),.97*closeUp);
         col*=live>1.?pulse*1.22:live>.5?.63:.055;
         col+=flash*(core*vec3(6.)+tint*corona*2.);
-        gl_FragColor=vec4(col,visibility*(1.-smoothstep(.34,.46,d)));
+        gl_FragColor=vec4(col*uMirror,visibility*(1.-smoothstep(.34,.46,d)));
       }`
   })
   mat.forceSinglePass=true
   const mesh=new T.InstancedMesh(geo,mat,n)
+  // Both views share one instance batch. Set the gain anew for each camera.
+  mesh.onBeforeRender=(renderer,scene,camera)=>{
+    mat.uniforms.uMirror.value=camera.userData.planarMirror ? .34 : 1
+  }
   const colors={water:0x58d6d3,bridge:0xe2ad67,mid:0xdd835b,high:0x71a8e3}
   const o=new T.Object3D()
   const centers=rings.map((r,i)=>{

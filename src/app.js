@@ -3,7 +3,8 @@ import { cityLayout } from './pure/cityLayout.js'
 import { createFlags } from './pure/flags.js'
 import { weather, defaultWeather } from './pure/weather.js'
 import { tiers, resolvePixelRatio } from './pure/quality.js'
-import { damp, chaseFov } from './pure/camera.js'
+import { damp, chaseFov, spherical } from './pure/camera.js'
+import {PRESETS,createDirector,stepDirector,nextShot,setShot,createRig,stepCamera,cruiseSpeed,stepCruise} from './pure/cinematic.js'
 import {afterburnerState,speedLineIntensity} from './pure/afterburner.js'
 import { createSky } from './world/sky.js'
 import { materials } from './world/textures.js'
@@ -48,7 +49,9 @@ export function App(capture){
   const mirror=planarReflection(renderer,world,water.surface,drops.lines)
   const post=dof(renderer,camera)
   lib.capture(world)
-  const drive=driveController(layout,()=>api.triggerTurbo()), orbit=orbitController(canvas), car=drive.car
+  const drive=driveController(layout,()=>api.triggerTurbo()), car=drive.car
+  const director=createDirector(), orbit=orbitController(canvas,director,()=>api.nextShot())
+  let rig=createRig(),cruiseTime=0
   const flags=createFlags(), meter=hud()
   let mode='drive', climate=defaultWeather, quality='balanced', drawerOpen=false
   let effective=flags.effective(quality), paused=capture, clock=0, last=0, pose=null
@@ -58,17 +61,28 @@ export function App(capture){
   let records=readRecords(storage),hudHidden=false
   const prior={},camFrame={},farFrame={}
   const exhaust=()=>afterburnerState({speed:car.speed,power:car.power,boost:game.boost,turbo:game.turbo})
-  const targetFov=()=>chaseFov(car.speed,game.boost,game.turbo)
+  const targetFov=()=>mode==='orbit'?rig.fov:chaseFov(car.speed,game.boost,game.turbo)
+  function cinematicState(){
+    const {id:preset,duration}=PRESETS[director.index]
+    return {active:mode==='orbit',preset,duration,...director,clearance:rig.clearance,
+      minClearance:Number.isFinite(rig.minClearance)?rig.minClearance:0}
+  }
+  function aim(dt=0){
+    stepCamera(rig,director,car,drive.boxes,orbit.offset,dt)
+  }
   const lineTarget=()=>speedLineIntensity(car.speed,game.boost,game.turbo)
   function fxState(){
     const {level,lengthScale}=exhaust()
     const effects=energy.state()
     const {visible,text}=effects.ping
-    return {afterburner:{level,lengthScale},fovTarget:targetFov(),speedLine,...effects,
+    return {afterburner:{level,lengthScale},afterburnerLength:lengthScale,
+      fov:camera.fov,turbo:game.turbo,boost:game.boost,fovTarget:targetFov(),speedLine,...effects,
       ping:{visible:visible&&!hudHidden&&!drawerOpen,text}}
   }
   function onPass(event){
     if(event.hit){
+      // Cruise uses the two-second boost envelope instead of an instantaneous speed jump.
+      if(mode==='orbit')car.speed=cruiseSpeed(cruiseTime,game.boost)
       energy.fire(event.ring,car,event.combo)
       audio.chime(event.combo)
     }
@@ -79,19 +93,25 @@ export function App(capture){
   }
   function simulate(dt){
     clock+=dt;energy.step(dt)
-    if(mode==='orbit'){orbit.step(dt,pos);return}
+    const cruising=mode==='orbit'
     prior.travel=car.travel;prior.s=car.s;prior.alt=car.alt;prior.lateral=car.lateral
     tickRace(game,dt)
-    const impact=drive.step(dt,clock,game)
+    if(cruising)cruiseTime+=dt
+    const impact=cruising?stepCruise(car,drive.physics,cruiseTime,dt,game.boost):drive.step(dt,clock,game)
     const biome=biomeAt(car.s)
     if(biome!==biomeAt(prior.s))meter.enter(biome.name,clock)
     if(impact)audio.thud(impact)
     const next=rings[game.ringIndex]
-    if(game.armed[next.id]&&car.travel>prior.travel&&ringMagnet(car,next,dt))drive.position()
+    if(!cruising&&game.armed[next.id]&&car.travel>prior.travel&&ringMagnet(car,next,dt))drive.position()
     checkRings(game,prior,car,onPass)
     spray.step(dt,car)
     followAlt=damp(followAlt,car.alt,16,dt)
-    const target=targetFov()
+    if(cruising){
+      orbit.step(dt)
+      stepDirector(director,dt)
+      aim(dt)
+    }
+    const target=chaseFov(car.speed,game.boost,game.turbo)
     pull=damp(pull,game.turbo>0?.8:game.boost>0?.35:0,9,dt)
     rumble=damp(rumble,game.turbo>0?1:0,16,dt)
     speedLine=damp(speedLine,lineTarget(),14,dt)
@@ -131,9 +151,12 @@ export function App(capture){
     const frame=pose||mode
     let fov=58
     camera.up.set(0,1,0)
-    if(frame==='orbit'||frame==='closeup'){
-      if(frame==='orbit')orbit.step(0,pos)
-      else pos.set(4.9,2.1,-6.7)
+    if(frame==='orbit'){
+      camera.position.copy(rig.position)
+      camera.lookAt(look.copy(rig.look))
+      fov=rig.fov
+    }else if(frame==='closeup'){
+      pos.set(4.9,2.1,-6.7)
       camera.position.set(car.x+car.nx*pos.x-car.tx*pos.z,Math.max(.55,car.y+pos.y),car.z+car.nz*pos.x-car.tz*pos.z)
       camera.lookAt(look.set(car.x,car.y,car.z))
       fov=narrow?55:50
@@ -232,7 +255,7 @@ export function App(capture){
   }
   const api={
     whenReady:()=>ready,
-    state:()=>({mode,weather:climate,quality,toggles:flags.snapshot(),effective:{...effective},
+    state:()=>({mode,cinematic:cinematicState(),weather:climate,quality,toggles:flags.snapshot(),effective:{...effective},
       drawerOpen,...meter.stats,speed:car.speed,paused, fov:camera.fov,roll:car.roll,x:car.x,z:car.z,
       camera:camera.position.toArray(),time:clock,dpr:renderer.getPixelRatio(),
       ...game,armed:game.armed.slice(),circuitLength:L,...environment(),s:car.s,lateral:car.lateral,alt:car.alt,altitude:car.alt,vy:car.vy,pitch:car.pitch,
@@ -242,7 +265,8 @@ export function App(capture){
     teleport(params){
       drive.place(params);meter.dismiss();spray.reset()
       if(params.s!=null)game.ringIndex=nextIndex(car.s)
-      followAlt=car.alt;driveFov=targetFov();speedLine=lineTarget()
+      if(mode==='orbit')aim()
+      followAlt=car.alt;driveFov=chaseFov(car.speed,game.boost,game.turbo);speedLine=lineTarget()
       dirtyPose=true;refresh()
     },
     advance,
@@ -251,6 +275,7 @@ export function App(capture){
     restart(){
       api.setMode('drive');api.setDrawer(false)
       drive.reset();Object.assign(game,race());clock=0
+      Object.assign(director,createDirector());rig=createRig()
       followAlt=car.alt;driveFov=58;moving=1;pull=rumble=speedLine=remainder=0
       energy.reset();spray.reset();meter.clear();refresh()
     },
@@ -276,14 +301,38 @@ export function App(capture){
     setMode(id){
       if(id!=='orbit'&&id!=='drive')return
       locked=false;pose=null
-      if(id!==mode)transition()
-      mode=id;drive.enable(mode==='drive');orbit.enable(mode==='orbit');sync()
+      if(id!==mode){
+        mode=id
+        drive.enable(mode==='drive');orbit.enable(mode==='orbit')
+        if(mode==='orbit'){
+          drive.physics.reset()
+          moving=1;cruiseTime=0;rig=createRig()
+          Object.assign(director,createDirector())
+          if(!paused&&!capture){
+            // Start the first move at the current chase distance and pitch.
+            const dy=camera.position.y-car.alt
+            const back=Math.hypot(camera.position.x-car.x,camera.position.z-car.z)
+            rig.pose={...spherical(0,dy,back),lead:0,lift:dy+back*Math.tan(camera.rotation.x),fov:camera.fov}
+            director.blend=0
+          }
+          aim()
+        }else transition()
+      }
+      sync();refresh()
     },
     setTechnique(k,v){flags.set(k,v);sync()},
     setAllTechniques(v){flags.setAll(v);sync()},
     setDrawer(v){drawerOpen=!!v&&!hudHidden;if(v)drive.release();sync()},
     setSpeed(s){drive.setSpeed(s);driveFov=targetFov();speedLine=lineTarget();dirty=true},
-    setOrbit(params){api.setMode('orbit');orbit.set(params);moving=1;dirty=true},
+    setOrbit(params){api.setMode('orbit');orbit.set(params);aim();refresh()},
+    nextShot(){
+      if(mode!=='orbit')return
+      locked=false;pose=null;nextShot(director);dirty=true
+    },
+    setShot(id){
+      if(mode!=='orbit'||!setShot(director,id))return
+      locked=false;pose=null;orbit.reset();aim();refresh()
+    },
     setCameraPose(name){
       if(!['hero','canal','closeup','aerial','panorama'].includes(name))return
       pose=name;locked=dirtyPose=dirty=true;moving=1

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {busGains,defaultVolumes,volumeKey} from '../src/pure/audioModel.js'
 import {musicStates} from '../src/pure/musicModel.js'
+import {cityLayout} from '../src/pure/cityLayout.js'
+import {colliders,clearance,surfaceFloor} from '../src/pure/collision.js'
+import {trackCoordinates} from '../src/pure/cinematic.js'
 import {biomes,resolvePalette} from '../src/pure/biomes.js'
 
 export async function controls({send,evaluate,configure,metrics,hero}){
@@ -230,7 +233,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   })()`)
   const zones=biomes.map(b=>route.filter(r=>r.biome===b.id).length)
   const tiers=['water','bridge','mid','high'].map(t=>route.filter(r=>r.tier===t).length)
-  check('corridor88',route.length===88&&route.every((r,i)=>r.id===i)&&zones.every(n=>n>=18)&&tiers.every(n=>n>=8),
+  check('corridor40',route.length===40&&route.every((r,i)=>r.id===i)&&zones.every(n=>n===10)&&tiers.every(n=>n>=4),
     {rings:route.length,zones,tiers})
   const idle=await run('c.restart()')
   const cruise=await run('c.teleport({speed:26,alt:54})')
@@ -264,14 +267,18 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   const hidden=await readPing()
   check('comboPing',hit.fx.ping.visible&&!shown.hidden&&shown.width>0&&shown.text.includes('×1')&&
     shown.text.includes('BOOST')&&!faded.ping.visible&&!expiredPing.fx.ping.visible&&hidden.hidden&&!hidden.width,shown)
-  const second=await advance(.72)
+  const second=await run(`const r=c.state().nextRing;
+    c.teleport({s:r.s-.5,lateral:r.lateral,alt:r.alt,speed:30});c.advance(.1)`)
   check('comboRefresh',second.combo===2&&second.fx.ping.visible&&second.fx.ping.text==='×2'&&(await readPing()).text==='×2BOOST')
   const replay=await run(through+';c.advance(.12)')
   check('fxReplay',JSON.stringify(replay.fx)===JSON.stringify(during))
   const overlap=await run(`c.restart();const r=c.state().nextRing;
     c.teleport({s:r.s-.1,lateral:r.lateral,alt:r.alt,speed:120})
-    c.giveTurboCharge(50);c.triggerTurbo();c.advance(26/60)`)
-  check('overlap',overlap.ringsPassed===2&&overlap.fx.shockCount===2&&overlap.fx.streaks>72&&
+    c.giveTurboCharge(50);c.triggerTurbo();c.advance(1/60)
+    const second=c.state().nextRing
+    c.teleport({s:second.s-.1,lateral:second.lateral,alt:second.alt,speed:120})
+    c.advance(1/60)`)
+  check('overlap',overlap.ringsPassed===2&&overlap.boost>0&&overlap.turbo>0&&overlap.fx.shockCount===2&&overlap.fx.streaks>72&&
     overlap.fx.afterburner.lengthScale===3&&overlap.fx.fovTarget===86,overlap.fx)
   const miss=await run(`c.restart();const r=c.state().nextRing;
     c.teleport({s:r.s-1,lateral:r.lateral,alt:r.alt+22,speed:30});c.advance(.1)`)
@@ -289,7 +296,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   check('steering',s.roll<0&&s.s>0&&s.lateral>0&&s.fov>58)
   await key('keyDown','KeyS');const slower=await advance(.2);await key('keyUp','KeyS')
   check('braking',slower.speed<s.speed)
-  for(const speed of [72,120]){
+  for(const speed of [72,96,120]){
     const fast=await run(`c.restart();const r=c.state().nextRing;c.teleport({s:r.s-4,alt:r.alt,lateral:r.lateral,speed:${speed}});
       c.giveTurboCharge(50);c.triggerTurbo();c.teleport({speed:${speed}});c.advance(.1)`)
     check('sweep'+speed,fast.s>route[0].s&&fast.speed>=speed&&fast.score===100&&fast.ringsPassed===1&&
@@ -320,7 +327,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   })()`)
   const rotated=await animate()
   const radius=o=>Math.hypot(o.camera[0]-o.x,o.camera[1]-o.alt,o.camera[2]-o.z)
-  check('orbit',orbit.mode==='orbit'&&!orbit.speed&&Math.abs(orbit.camera[0]-rotated.camera[0])>1&&radius(rotated)<radius(orbit)-1,{from:orbit.camera,to:rotated.camera,initial:radius(orbit),final:radius(rotated)})
+  check('orbit',orbit.mode==='orbit'&&!orbit.speed&&rotated.s>orbit.s&&rotated.cinematic.hold>0&&Math.abs(orbit.camera[0]-rotated.camera[0])>1&&radius(rotated)<radius(orbit)-1,{from:orbit.camera,to:rotated.camera,initial:radius(orbit),final:radius(rotated)})
   await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2})
   await touch('touchStart',[[145,360],[235,360]])
   await touch('touchMove',[[100,360],[280,360]])
@@ -328,6 +335,55 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   await touch('touchEnd',[])
   await send('Emulation.setTouchEmulationEnabled',{enabled:false})
   check('pinch',radius(pinched)<radius(rotated)-.5,radius(pinched))
+  const shots=['skim','side','hero','aerial','orbit']
+  const beginCruise="c.restart();c.setMode('orbit')"
+  const initial=await run(beginCruise)
+  const film=await advance(6)
+  const safe=o=>o.cinematic.clearance>=1.5&&o.cinematic.minClearance>=1.5&&o.collision.count===0
+  check('cinematic',film.mode==='orbit'&&film.cinematic.active&&film.s>initial.s+140&&
+    film.speed>=28&&film.speed<=46&&film.ringsPassed>=1&&safe(film)&&film.fx.fov===film.fov&&
+    !await evaluate('__city.triggerTurbo()'),{s:film.s,speed:film.speed,hits:film.ringsPassed,...film.cinematic})
+  let current=film
+  const sequence=[film.cinematic.preset]
+  for(let i=1;i<=5;i++){
+    const d=current.cinematic
+    const transition=await advance(d.duration-d.elapsed+.3)
+    assert.ok(safe(transition)&&transition.cinematic.blend>0&&transition.cinematic.blend<1)
+    assert.equal(transition.cinematic.preset,shots[i%5])
+    current=await advance(2)
+    assert.ok(safe(current)&&current.cinematic.blend===1)
+    sequence.push(current.cinematic.preset)
+  }
+  check('cinematicCycle',current.cinematic.cycles>=5&&new Set(sequence).size===5,
+    {sequence,cycles:current.cinematic.cycles,minimum:current.cinematic.minClearance})
+  await down(120,320);await drag(235,365);await up(235,365)
+  const held=(await state()).cinematic
+  const manual=await advance(3)
+  const released=await advance(5)
+  const resumedShot=await advance(held.duration+.5)
+  const next=await run('c.nextShot()')
+  await down(136,321);await up(136,321)
+  const tapped=await state()
+  check('cinematicDrag',held.hold>=6&&held.hold<=8&&manual.cinematic.preset===held.preset&&
+    manual.cinematic.elapsed===held.elapsed&&manual.s>current.s&&manual.cinematic.hold<held.hold&&
+    released.cinematic.hold===0&&released.cinematic.elapsed>held.elapsed&&
+    resumedShot.cinematic.index===(held.index+1)%5&&next.cinematic.index===(held.index+2)%5&&
+    tapped.cinematic.index===(held.index+3)%5&&tapped.cinematic.blend===0&&safe(tapped),
+    {hold:held.hold,resumed:resumedShot.cinematic.preset,next:next.cinematic.preset,tap:tapped.cinematic.preset})
+  const clearShot=await run(beginCruise+';c.advance(30)')
+  const [x,y,z]=clearShot.camera
+  const coord=trackCoordinates({x,z})
+  const nearest=Math.min(...colliders(cityLayout()).map(b=>clearance({x,y,z},b)))
+  check('cinematicClear',safe(clearShot)&&clearShot.camera.every(Number.isFinite)&&nearest>=2&&
+    Math.abs(nearest-clearShot.cinematic.clearance)<1e-6&&y>=surfaceFloor(coord.s,coord.lateral)+.8,
+    {nearest,minimum:clearShot.cinematic.minClearance,point:clearShot.camera,collisions:clearShot.collision.count})
+  const fixed=await run("c.setShot('side');c.setShot('invalid')")
+  const indexed=await run('c.setOrbit({theta:.2,phi:.3,radius:11});c.setShot(2);c.setShot(-1)')
+  const replayFilm=await run(beginCruise+';c.advance(2);c.advance(4)')
+  check('cinematicReplay',fixed.cinematic.preset==='side'&&indexed.cinematic.preset==='hero'&&
+    [fixed,indexed].every(o=>o.cinematic.elapsed===0&&o.cinematic.blend===1&&!o.cinematic.hold)&&
+    JSON.stringify(replayFilm.camera)===JSON.stringify(film.camera)&&replayFilm.s===film.s&&
+    JSON.stringify(replayFilm.cinematic)===JSON.stringify(film.cinematic))
   await click('#menu');await click('#modes [data-id=drive]')
   await click('#weather [data-id=rain]')
   check('rain',(await state()).weather==='rain')
@@ -391,7 +447,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
     const r=c.state().nextRing
     c.teleport({s:r.s-4,lateral:r.lateral,alt:r.alt,speed:25});c.advance(.32)
   }`)
-  check('lap',s.lapCount===2&&s.score===391600&&s.records.laps===1&&s.armed.every(Boolean)&&
+  check('lap',s.lapCount===2&&s.score===82000&&s.records.laps===1&&s.armed.every(Boolean)&&
     await evaluate("!document.querySelector('#toast').hidden"),s.records)
   await click('#toast button')
   check('toastRestart',(await state()).score===0)
@@ -404,7 +460,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   }
   check('reload',await evaluate("!window.beforeCityReload&&!!window.__city"))
   const restored=await state()
-  check('persistence',restored.records.bestLapMs===s.records.bestLapMs&&restored.records.highScore===391600&&restored.audio.muted)
+  check('persistence',restored.records.bestLapMs===s.records.bestLapMs&&restored.records.highScore===82000&&restored.audio.muted)
   await click('#menu')
   const reloadedUI=await readSliders()
   await click('#sound')
@@ -415,6 +471,10 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   await evaluate('new Promise(resolve=>setTimeout(resolve,220))')
   const restoredNodes=(await state()).audio
   check('volumeNodesAfterReload',restoredNodes.unlocked&&sameMix(restoredNodes.liveGains,busGains('all',values)),restoredNodes.liveGains)
+  const full=await run(beginCruise+';c.advance(126)')
+  check('cinematicLap',full.mode==='orbit'&&full.lapCount===2&&full.score===82000&&full.armed.every(Boolean)&&
+    full.cinematic.cycles>=10&&safe(full),{score:full.score,lapTime:full.lastLap,collisions:full.collision.count,
+      minimum:full.cinematic.minClearance,cycles:full.cinematic.cycles})
   console.log('Controls passed',result.passed)
   return result
 }
