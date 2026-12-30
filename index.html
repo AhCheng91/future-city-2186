@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+    <meta name="theme-color" content="#0c1c2c">
+    <title>2186 未来城市 · 自由兜风</title>
+    <script type="module" crossorigin src="./assets/index-IUBV2Y7I.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-gsGCvMpw.css">
+  </head>
+  <body>
+    <main id="city">
+      <canvas id="view" aria-label="2186 未来城市运河"></canvas>
+      <header>
+        <div id="stats" class="glass">
+          <svg viewBox="0 0 24 24"><path d="M1 13h5l4-9 4 16 4-10 2 3h3"/></svg>
+          <span><b id="fps">0</b> FPS</span><i></i>
+          <span><b id="calls">0</b> calls</span><i></i>
+          <span><b id="tris">0</b> tris</span>
+        </div>
+        <nav id="modes" class="glass segments" aria-label="视角模式">
+          <button data-id="drive"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><circle cx="12" cy="12" r="2.3"/><path d="M3 10l7 1m4 0 7-1m-9 5v6"/></svg>驾驶</button>
+          <button data-id="orbit"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><path d="m16 8-2.4 5.6L8 16l2.4-5.6z"/></svg>漫游</button>
+        </nav>
+        <nav id="weather" class="glass segments" aria-label="天气与时间">
+          <button data-id="morning"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1m0-15.6-2.1 2.1M6.3 17.7l-2.1 2.1"/></svg>晴晨</button>
+          <button data-id="dusk"><svg viewBox="0 0 24 24"><path d="M2 16h20M5 20h14M6 16a6 6 0 0 1 12 0M12 3v3M2 8l2 2m18-2-2 2"/></svg>雾霭黄昏</button>
+          <button data-id="rain"><svg viewBox="0 0 24 24"><path d="M6 15a4.3 4.3 0 0 1-.5-8.6 6.4 6.4 0 0 1 12.2 1A4 4 0 0 1 19 15M9 14l-2 5m7-4-3 7m7-5-1 3"/></svg>霓虹雨夜</button>
+        </nav>
+      </header>
+      <footer>
+        <div id="joystick" aria-label="拖动控制方向与油门">
+          <div class="pad glass"><div class="knob"></div><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div id="orbitHint" class="glass" hidden>单指旋转 · 双指缩放</div>
+        <div class="instruments">
+          <div id="speedometer"><span id="speed">000</span><small>km/h</small><div class="scale"></div></div>
+          <button id="open" class="glass" aria-expanded="false" aria-controls="panel">
+            <svg viewBox="0 0 24 24"><path d="M2 6h3m5 0h12M2 12h12m5 0h3M2 18h5m5 0h10"/><circle cx="7.5" cy="6" r="2.2"/><circle cx="16.5" cy="12" r="2.2"/><circle cx="9.5" cy="18" r="2.2"/></svg>
+            渲染特效<svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>
+          </button>
+        </div>
+      </footer>
+      <div id="backdrop"></div>
+      <aside id="panel" class="glass" inert aria-label="渲染特效检视">
+        <div class="handle"></div>
+        <button class="close" aria-label="关闭抽屉"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        <h1>渲染特效检视</h1>
+        <p>逐项开关，实时对比画面差异</p>
+        <div id="switches"></div>
+        <div class="all"><button id="allOff">全部关闭</button><button id="allOn">全部开启</button></div>
+        <div class="quality"><strong>画质档位</strong><nav id="tiers" class="segments" aria-label="画质档位">
+          <button data-id="low">流畅</button><button data-id="balanced">均衡</button><button data-id="ultra">极致</button>
+        </nav></div>
+        <p id="tierHint"></p>
+      </aside>
+    </main>
+  </body>
+</html>
