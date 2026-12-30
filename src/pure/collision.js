@@ -3,7 +3,7 @@ import {waterWidth,duneHeight,biomes,sectionWidth,ease} from './biomes.js'
 import {railHeight} from './cityLayout.js'
 import {closedSpline} from './spline.js'
 import { clamp } from './camera.js'
-import { climb } from './altitude.js'
+import { climb,MAX_VY } from './altitude.js'
 
 export const bodyRadius=2.6
 export function obb(kind,s,lateral,w,d,bottom,top){
@@ -90,7 +90,7 @@ export function collision(items){
   let assist=0,escape=0,resume=0
   function reset(){assist=escape=resume=0;stats.count=stats.impact=stats.shake=0}
   function move(c,dt,input=0){
-    const n=Math.max(1,Math.ceil((c.speed+Math.abs(c.vl)+12)*dt/1.15))
+    const n=Math.max(1,Math.ceil((c.speed+Math.abs(c.vl)+MAX_VY)*dt/1.15))
     const t=dt/n
     let impact=0
     for(let i=0;i<n;i++){
@@ -101,8 +101,8 @@ export function collision(items){
         if(escape){
           c.vl=escape
           const gap=c.alt-railHeight(c.s)
-          if(c.s<straight&&Math.abs(c.lateral)>32&&gap>-3&&gap<1.4)c.vy=-12
-        }else c.vy=resume>0?12:-12
+          if(c.s<straight&&Math.abs(c.lateral)>32&&gap>-3&&gap<1.4)c.vy=-MAX_VY
+        }else c.vy=resume>0?MAX_VY:-MAX_VY
       }
       c.travel+=c.speed*t;c.s=wrapS(c.travel)
       c.lateral+=c.vl*t
@@ -148,7 +148,7 @@ export function collision(items){
             const vertical=b.kind==='deck'||b.kind==='rail'||b.kind==='arch'
             escape=vertical?0:-Math.sign(c.lateral||1)*20
             resume=Math.max(10,c.speed*.8)*(down<up?-1:1)
-            assist=vertical?Math.min(.65,(Math.min(up,down)+.9)/12):.56
+            assist=vertical?Math.min(.65,(Math.min(up,down)+.9)/MAX_VY):.56
           }
           c.vl=v.vx;c.speed=Math.max(0,v.vz/scale)
         }

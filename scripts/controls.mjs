@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {busGains,defaultVolumes,volumeKey} from '../src/pure/audioModel.js'
 import {musicStates} from '../src/pure/musicModel.js'
 import {biomes,resolvePalette} from '../src/pure/biomes.js'
 
@@ -92,6 +93,50 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   const drawer=await evaluate(`!document.querySelector('#drawer').inert&&
     document.querySelector('#menu').getAttribute('aria-expanded')==='true'&&
     ['modes','weather','restart','soundModes','switches','allOn','allOff','tiers','telemetryDetail'].every(id=>document.querySelector('#drawer #'+id))`)
+  const sameMix=(a,b)=>Object.keys(b).every(k=>Math.abs(a[k]-b[k])<1e-5)
+  const readSliders=()=>evaluate(`[...document.querySelectorAll('#drawer input[type=range]')].map(el=>{
+    const r=el.getBoundingClientRect()
+    return {kind:el.dataset.volume,n:el.valueAsNumber,text:el.nextElementSibling.value,
+      label:el.getAttribute('aria-label'),aria:el.getAttribute('aria-valuetext'),
+      x:r.x,y:r.y+r.height/2,w:r.width,h:r.height,accessible:!el.disabled&&r.bottom<innerHeight&&
+        document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el}
+  })`)
+  const sliders=await readSliders()
+  check('volumeDefaults',sliders.length===2&&sameMix(audio.volumes,defaultVolumes)&&
+    sliders.every(v=>v.n===100*defaultVolumes[v.kind])&&sameMix(audio.gains,busGains('all')))
+  const values={...defaultVolumes}
+  for(const [i,{kind,n,x,y,w}] of sliders.entries()){
+    const thumb=v=>x+8.5+(w-17)*v/100
+    const end=thumb(i?71:32)
+    await down(thumb(n),y)
+    await drag(thumb(60),y)
+    const mid=(await state()).audio
+    await drag(end,y)
+    const live=(await state()).audio
+    await up(end,y)
+    values[kind]=live.volumes[kind]
+    check('drag'+kind,Math.abs(values[kind]-(i?.71:.32))<.02&&
+      Math.abs(mid.volumes[kind]-.6)<.02&&mid.gains[kind]!==live.gains[kind]&&
+      sameMix(live.gains,busGains('all',values))&&sameMix(live.volumes,values),live.volumes)
+  }
+  await evaluate('new Promise(resolve=>setTimeout(resolve,180))')
+  const settled=(await state()).audio
+  check('volumeSliders',sameMix(settled.liveGains,busGains('all',values))&&
+    sameMix(await evaluate('JSON.parse(localStorage.getItem("'+volumeKey+'"))'),values),settled.liveGains)
+  const matchesUI=(ui,a)=>ui.length===2&&ui.every(v=>v.n===Math.round(values[v.kind]*100)&&
+    a.volumePercent[v.kind]===v.n&&v.text===v.n+'%'&&v.aria===v.text)
+  const ui=await readSliders()
+  check('volumeAccessibility',matchesUI(ui,settled)&&ui.every((v,i)=>v.accessible&&v.h>=40&&
+    v.label.includes(i?'音效音量':'音乐音量')),ui)
+  for(const id of ['sfx','mute','all']){
+    await click('#sound')
+    const a=(await state()).audio
+    check('volumeMode'+id,a.mode===id&&sameMix(a.volumes,values)&&sameMix(a.gains,busGains(id,values))&&
+      matchesUI(await readSliders(),a),a.gains)
+  }
+  const solo=(await run("c.setVolume('sfx',0)")).audio
+  check('volumeIsolation',!solo.sfxOn&&solo.gains.sfx===0&&solo.gains.music===settled.gains.music)
+  await run("c.setVolume('sfx',"+values.sfx+")")
   await click('#soundModes [data-id=sfx]')
   check('drawerSound',(await state()).soundMode==='sfx'&&await evaluate("document.querySelector('#sound').dataset.mode==='sfx'"))
   check('mute',(await run('c.setMuted(true)')).audio.muted)
@@ -184,6 +229,17 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   check('steering',s.roll<0&&s.s>0&&s.lateral>0&&s.fov>58)
   await key('keyDown','KeyS');const slower=await advance(.2);await key('keyUp','KeyS')
   check('braking',slower.speed<s.speed)
+  for(const speed of [72,120]){
+    const fast=await run(`c.restart();c.teleport({s:70,alt:4,lateral:0,speed:${speed}});
+      c.giveTurboCharge(50);c.triggerTurbo();c.teleport({speed:${speed}});c.advance(.1)`)
+    check('sweep'+speed,fast.s>74&&fast.speed>=speed&&fast.score===100&&fast.ringsPassed===1&&
+      fast.burstParticles>0&&fast.turboCharge===25,{s:fast.s,speed:fast.speed,hits:fast.ringsPassed})
+  }
+  const seam=await run('c.restart();c.teleport({s:-3,alt:4,speed:120});c.giveTurboCharge(50);c.triggerTurbo();c.advance(.7)')
+  check('sweepSeam',seam.s>74&&seam.s<85&&seam.score===100&&seam.ringsPassed===1,seam.s)
+  const rim=await run('c.restart();c.teleport({s:54,lateral:12.5,alt:4,speed:30});c.advance(.7)')
+  check('magnet',rim.lateral<=10.5&&rim.lateral>10&&rim.score===100&&Math.abs(rim.lateral-rim.x)<1e-8,rim.lateral)
+  await run('c.restart()')
   const under=await run('c.teleport({s:775,lateral:0,alt:8,speed:60});c.advance(.8)')
   check('underpass',under.s>812&&under.collision.count===0)
   await run('c.restart()')
@@ -262,7 +318,9 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   const landscape=await state()
   check('landscapeDrawer',landscape.quality==='low'&&Object.values(landscape.toggles).every(v=>!v)&&await evaluate(`(()=>{
     const d=document.querySelector('#drawer'),r=d.getBoundingClientRect()
-    return r.top>=0&&r.bottom<=innerHeight&&d.scrollHeight>d.clientHeight&&d.scrollTop>0
+    d.scrollTop=d.scrollHeight
+    return r.top>=0&&r.bottom<=innerHeight&&d.scrollHeight>d.clientHeight&&d.scrollTop>0&&
+      Math.abs(d.scrollHeight-d.scrollTop-d.clientHeight)<=1&&document.querySelector('#telemetryDetail').getBoundingClientRect().bottom<=r.bottom
   })()`))
   await click('#menu')
   await run("c.setAllTechniques(true);c.setQuality('balanced')")
@@ -285,6 +343,16 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   check('reload',await evaluate("!window.beforeCityReload&&!!window.__city"))
   const restored=await state()
   check('persistence',restored.records.bestLapMs===s.records.bestLapMs&&restored.records.highScore===40600&&restored.audio.muted)
+  await click('#menu')
+  const reloadedUI=await readSliders()
+  await click('#sound')
+  const resumed=(await state()).audio
+  check('volumePersistence',restored.audio.muted&&sameMix(restored.audio.gains,busGains('mute'))&&
+    matchesUI(reloadedUI,restored.audio)&&sameMix(restored.audio.volumes,values)&&
+    sameMix(resumed.gains,busGains('all',values)),resumed.volumes)
+  await evaluate('new Promise(resolve=>setTimeout(resolve,220))')
+  const restoredNodes=(await state()).audio
+  check('volumeNodesAfterReload',restoredNodes.unlocked&&sameMix(restoredNodes.liveGains,busGains('all',values)),restoredNodes.liveGains)
   console.log('Controls passed',result.passed)
   return result
 }

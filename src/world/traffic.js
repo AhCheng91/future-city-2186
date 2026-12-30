@@ -21,7 +21,7 @@ export function airTraffic(scene, lanes, m) {
     if(material===lit) {
       const pos=geometry.attributes.position, rgb=[]
       for(let i=0;i<pos.count;i++){
-        rgb.push(...(pos.getZ(i)>2 ? [3.8,4.1,4.4] : [4,.065,.018]))
+        rgb.push(...(pos.getZ(i)>2 ? [3.8,4.1,4.4] : [1.8,.37,.14]))
       }
       geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     }
@@ -36,7 +36,7 @@ export function airTraffic(scene, lanes, m) {
     vertexShader:`varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 v; uniform float gain; void main(){
       float d=abs(abs(v.x-.5)-.22);
-      gl_FragColor=vec4(vec3(1.,.07,.015)*gain,exp(-d*25.)*v.y*v.y*.62);
+      gl_FragColor=vec4(vec3(.74,.18,.064)*gain,exp(-d*25.)*v.y*v.y*.62);
     }`,
   }),sim.cars.length)
   trails.material.forceSinglePass=true

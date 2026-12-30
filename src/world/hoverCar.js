@@ -14,9 +14,9 @@ export function hoverCar(scene,m) {
   const carbon=paint(0x1b2938,1.2,.75), crystal=m.surface('steel',0x1b3551,0,{
     side:T.DoubleSide,metalness:.63,roughness:.34,clearcoat:1,clearcoatRoughness:.075,
     normalScale:new T.Vector2(.13,.13),
-  }), bronze=paint(0xff913a,.66)
-  const rear=m.light(0xff0533,2.9), core=m.light(0x52faff,5), main=m.light(0x92ecff,5)
-  const amber=m.light(0xff760e,3)
+  }), bronze=paint(0xc18c59,.66)
+  const rear=m.light(0xe34f37,2.45), core=m.light(0x86d7e0,5), main=m.light(0xb3d6e5,3.2)
+  const amber=m.light(0xd38d4a,2.4)
   for(const mat of [rear,core,main,amber]) mat.side=T.DoubleSide
 
   // Each transverse profile consists of [x,y] points at a given z station.
@@ -159,6 +159,6 @@ export function hoverCar(scene,m) {
     root.rotation.set(car.pitch,car.yaw,car.roll,'YXZ')
     engine.uniforms.power.value=power
     engine.uniforms.t.value=t
-    core.color.set(0x52faff).multiplyScalar(4+power*6)
+    core.color.set(0x86d7e0).multiplyScalar(3.2+power*4.6)
   }}
 }

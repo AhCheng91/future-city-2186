@@ -10,7 +10,7 @@ import {sectionWidth} from '../../pure/biomes.js'
 
 function marquees(scene){
   const words=['新港','霓虹湾','星际','云端','星航','光速','长风','不夜城']
-  const colors=['#38efff','#ff3598','#ffba56','#46ffcf']
+  const colors=['#5fb8c9','#8a9fb0','#cf9a5e','#83bdb6']
   const ctx=canvas(1024,512),geo=new T.PlaneGeometry(1,1)
   ctx.textAlign='center';ctx.textBaseline='middle'
   words.forEach((word,i)=>{
@@ -48,7 +48,7 @@ function marquees(scene){
 
 export function neon(scene,far,layout,m){
   const {box,build}=boxes(scene),round=model(scene),rand=mulberry32(342)
-  const aqua=m.light(0x26ebff),gold=m.light(0xffaf54),red=m.light(0xff2043),pink=m.light(0xff2495)
+  const aqua=m.light(0x5fb8c9),gold=m.light(0xcf9a5e),red=m.light(0xb5543f),slate=m.light(0x8a9fb0)
   const signs=marquees(scene)
   // Local X to the right, local Z back along the circuit.
   function local(p){
@@ -57,9 +57,9 @@ export function neon(scene,far,layout,m){
   }
   for(const p of layout.buildings){
     const {w,d,h,type,side:s,row}=p,b=local(p)
-    const accent=rand()<.48?aqua:rand()<.27?gold:pink
+    const accent=rand()<.48?aqua:rand()<.27?gold:slate
     const edge=-s*w/2, offset=(rand()-.5)*w*.5
-    const tint=new T.Color().setHSL(.54+rand()*.07,.11+rand()*.2,.58+rand()*.39)
+    const tint=new T.Color().setHSL(.54+rand()*.07,.05+rand()*.11,.58+rand()*.39)
     b(m[type],0,h/2,0,w,h,d,0,tint)
     if(type!=='glass'){
       b(m.glass,0,h*.53,0,w*(.38+rand()*.42),h*.9,d+.28)
@@ -96,9 +96,9 @@ export function neon(scene,far,layout,m){
       const s=1138+i*16,b=local(point(s,side*(sectionWidth(s)+.5)))
       const h=10+Math.sin(i*.46)*7
       b(m.dark,0,h/2,0,1.15,h,1.45)
-      b(side>0?pink:aqua,0,h/2,.83,.46,h,.32)
-      b(side>0?aqua:pink,0,h,0,1.26,.45,2.03)
-      if(i<7)b(side>0?pink:aqua,0,1,-8,.42,.5,16.3)
+      b(side>0?slate:aqua,0,h/2,.83,.46,h,.32)
+      b(side>0?aqua:slate,0,h,0,1.26,.45,2.03)
+      if(i<7)b(side>0?slate:aqua,0,1,-8,.42,.5,16.3)
     }
   }
   const disc=(mat,p,y,a,b,h)=>round.add(mat,new T.CylinderGeometry(a,b,h,36).translate(p.x,y,p.z))
@@ -122,7 +122,7 @@ export function neon(scene,far,layout,m){
   }
   for(const [i,bridge] of layout.bridges.entries()){
     const {s,base,h,d,towerHeight:H}=bridge,b=local(point(s))
-    const neon=[gold,pink,aqua][i]
+    const neon=[gold,slate,aqua][i]
     for(const side of [-1,1]){
       const x=side*47
       b(m.glass,x,H/2,0,27,H,d+17)
@@ -156,7 +156,7 @@ export function neon(scene,far,layout,m){
     farBox.box(m.glass,x,117,twins.z,23,234,28)
     for(const dx of [-11,11]){
       farBox.box(m.alloy,x+dx,121,twins.z,2,242,30)
-      farBox.box(k>0?pink:aqua,x+dx,119,twins.z+15.2,.85,238,.5)
+      farBox.box(k>0?slate:aqua,x+dx,119,twins.z+15.2,.85,238,.5)
     }
     for(let y=20;y<230;y+=20)farBox.box(aqua,x,y,twins.z,24,1,29)
   }
@@ -164,7 +164,7 @@ export function neon(scene,far,layout,m){
   for(const y of [69,87])farBox.box(gold,0,y,twins.z,96,.65,16)
   const ctx=canvas(768,192)
   ctx.fillStyle='#051934';ctx.fillRect(0,0,768,192)
-  ctx.font='italic 900 176px sans-serif';ctx.textAlign='center';ctx.fillStyle='#5affff';ctx.fillText('2 1 8 6',384,160)
+  ctx.font='italic 900 176px sans-serif';ctx.textAlign='center';ctx.fillStyle='#8ac7cc';ctx.fillText('2 1 8 6',384,160)
   const panel=new T.Mesh(new T.PlaneGeometry(68,17),new T.MeshBasicMaterial({map:texture(ctx),color:new T.Color(3,3,3)}))
   panel.position.set(0,78,twins.z+8.1);far.add(panel)
   for(const [lat,h] of approaches.neon){
@@ -172,13 +172,13 @@ export function neon(scene,far,layout,m){
     farBox.box(m.glass,p.x,h/2,p.z,32,h,34,0,p.yaw)
     for(const k of [-1,1]){
       const q=approachPoint(0,lat+k*15.7)
-      farBox.box(k<0?pink:aqua,q.x,h*.5,q.z,1.7,h,36,0,q.yaw)
+      farBox.box(k<0?slate:aqua,q.x,h*.5,q.z,1.7,h,36,0,q.yaw)
     }
     farBox.box(aqua,p.x,h,p.z,33,2,35,0,p.yaw)
   }
   const west=approachPoint(0)
   farBox.box(m.dark,west.x,131,west.z,105,17,18,0,west.yaw)
-  farBox.box(pink,west.x,123,west.z,105,2,20,0,west.yaw)
+  farBox.box(slate,west.x,123,west.z,105,2,20,0,west.yaw)
   farBox.build()
   for(const p of layout.platforms){
     const {y,radius:r}=p
@@ -191,15 +191,15 @@ export function neon(scene,far,layout,m){
   const p=layout.spire,h=p.height
   tower.pillar(p,0,h*.84,19,6)
   tower.pillar(p,h*.84,h*.16,7,1)
-  tower.pillar(p,h*.7,15,14,24,0x00bfff,1.6)
-  for(let i=0;i<7;i++)tower.hoop(p,22+i*26,19-i*.79,.73,i%2?0xffbe73:0x25efff,4)
-  tower.hoop(p,h*.7+15,24,.95,0xff286c,5)
+  tower.pillar(p,h*.7,15,14,24,0x619aaf,1.6)
+  for(let i=0;i<7;i++)tower.hoop(p,22+i*26,19-i*.79,.73,i%2?0xcf9a5e:0x5fb8c9,2.5)
+  tower.hoop(p,h*.7+15,24,.95,0xc08361,2.7)
   tower.finish()
   return (w,t)=>{
-    aqua.color.set(0x31dfff).lerp(w.beam,.47).multiplyScalar(w.neon*1.18)
-    pink.color.set(0xff1784).multiplyScalar(w.neon*1.4)
-    gold.color.set(0xffac47).multiplyScalar(w.neon*1.65)
-    red.color.set(0xff2030).multiplyScalar(2+Math.sin(4*t)*1.4)
-    signs.color.setScalar((2+w.neon)*(.95+.05*Math.sin(t*2)))
+    aqua.color.set(0x5fb8c9).lerp(w.beam,.47).multiplyScalar(w.neon*1.13)
+    slate.color.set(0x8a9fb0).multiplyScalar(w.neon*.95)
+    gold.color.set(0xcf9a5e).multiplyScalar(w.neon*1.28)
+    red.color.set(0xb5543f).multiplyScalar(1.8+Math.sin(4*t)*.85)
+    signs.color.setScalar((.82+w.neon)*(.95+.05*Math.sin(t*2)))
   }
 }

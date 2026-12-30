@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {thrusterParams,windGain,rainGain,padParams,chimeNotes,verticalShiftParams,
+  volumeKey,defaultVolumes,clampVolume,parseVolumes,serializeVolumes,busGains,DUCK_FLOOR,DUCK_END,whooshGain,
   thudParams,canThud,masterGain,limiter} from '../src/pure/audioModel.js'
 for(const key of ['frequency','cutoff','gain'])test('推进器单调 '+key,()=>{
   for(let i=0;i<100;i++)assert.ok(thrusterParams(i/100)[key]<thrusterParams((i+1)/100)[key])
@@ -58,4 +59,28 @@ test('真实声部和限幅器，无媒体依赖',()=>{
   const code=readFileSync('src/audio/soundscape.js','utf8')
   for(const s of ['AudioContext','new DynamicsCompressorNode','createOscillator','createBiquadFilter','createBuffer','setTargetAtTime','linearRampToValueAtTime'])assert.ok(code.includes(s))
   assert.doesNotMatch(code,/https?:|fetch\(|new Audio\(/)
+})
+
+test('音量默认值与独立存储键',()=>{
+  assert.equal(volumeKey,'city2186.volumes.v1')
+  assert.deepEqual(defaultVolumes,{music:.8,sfx:.5})
+})
+test('损坏音量按通道回退，合法零值保留，越界夹紧',()=>{
+  for(const raw of [null,undefined,'bad','null','{}','[]','{"music":null,"sfx":"1"}'])
+    assert.deepEqual(parseVolumes(raw),defaultVolumes)
+  assert.deepEqual(parseVolumes('{"music":0}'),{music:0,sfx:.5})
+  assert.deepEqual(parseVolumes('{"music":9,"sfx":-1}'),{music:1,sfx:0})
+  assert.equal(clampVolume(-2),0);assert.equal(clampVolume(4),1)
+  assert.deepEqual(parseVolumes(serializeVolumes({music:NaN,sfx:.37,extra:1})),{music:.8,sfx:.37})
+})
+for(const mode of ['all','sfx','mute'])test(mode+' 模式双通道零值、中点与满量程',()=>{
+  for(const music of [0,.5,1])for(const sfx of [0,.5,1]){
+    assert.deepEqual(busGains(mode,{music,sfx}),{master:mode==='mute'?0:.55,
+      music:mode==='all'?music*.8:0,sfx:mode==='mute'?0:sfx*.5})
+  }
+})
+test('持续层与加速噪声收敛，音乐短暂轻压',()=>{
+  assert.ok(thrusterParams(1).gain<.13&&windGain(1,1)<.30)
+  assert.ok(verticalShiftParams(26).gain<.095&&whooshGain(true)<=.34)
+  assert.ok(DUCK_FLOOR>=.75&&DUCK_FLOOR<1&&DUCK_END<=.4)
 })

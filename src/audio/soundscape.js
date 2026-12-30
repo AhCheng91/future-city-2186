@@ -1,12 +1,15 @@
 import {limiter,soundModes,nextMode,busGains,thrusterParams,windGain,rainGain,verticalShiftParams,
-  thudParams,canThud,chimeNotes} from '../pure/audioModel.js'
+  volumeKey,parseVolumes,serializeVolumes,clampVolume,MIX_RAMP,MUSIC_TRIM,WIND_Q,whooshGain,
+  DUCK_FLOOR,DUCK_ATTACK,DUCK_HOLD,DUCK_END,thudParams,canThud,chimeNotes} from '../pure/audioModel.js'
 import {musicState,midiToHz,stepSeconds,chordAt,bassAt,arpAt} from '../pure/musicModel.js'
 import {mulberry32} from '../pure/prng.js'
 
 export function soundscape(){
   const key='city2186.sound.v1',pureNeon={from:0,to:0,mix:0}
   let mode='all',ctx,master,sfxBus,musicBus,voices,unlocked=false,lastHit=-Infinity,previous=0,rainLevel=0
+  let volumes=parseVolumes(null)
   try{
+    volumes=parseVolumes(localStorage.getItem(volumeKey))
     const saved=localStorage.getItem(key)
     mode=soundModes.includes(saved)?saved:localStorage.getItem('city2186.muted')==='1'?'mute':'all'
   }catch{}
@@ -54,10 +57,16 @@ export function soundscape(){
   }
   function mix(){
     if(!master)return
-    const levels=busGains(mode)
-    ramp(master.gain,levels.master,.15)
-    ramp(musicBus.gain,levels.music,.15)
-    ramp(sfxBus.gain,levels.sfx,.15)
+    const levels=busGains(mode,volumes)
+    ramp(master.gain,levels.master,MIX_RAMP)
+    ramp(musicBus.gain,levels.music,MIX_RAMP)
+    ramp(sfxBus.gain,levels.sfx,MIX_RAMP)
+  }
+  function setVolume(kind,value){
+    if(!Object.hasOwn(volumes,kind)||!Number.isFinite(value))return
+    volumes[kind]=clampVolume(value)
+    mix()
+    try{localStorage.setItem(volumeKey,serializeVolumes(volumes))}catch{}
   }
   function setMode(id){
     if(!soundModes.includes(id))return
@@ -83,12 +92,13 @@ export function soundscape(){
     const hum=gain(0),low=filter('lowpass',300,hum),buffer=noise()
     const engine=['triangle','sawtooth','sine'].map((type,i)=>tone(type,46,gain([.68,.21,.5][i],low)))
     const air=gain(0),wind=filter('bandpass',400,air)
+    wind.Q.value=WIND_Q
     play(buffer,wind)
     const rain=gain(0)
     play(noise(),filter('highpass',1200,filter('lowpass',7000,rain)))
     const jet=gain(0),jetFilter=filter('bandpass',700,jet)
     play(noise(),jetFilter)
-    const duck=gain(1,musicBus)
+    const duck=gain(1,gain(MUSIC_TRIM,musicBus))
     const main=filter('lowpass',music.cutoff,duck)
     const bassBus=gain(0,main),padBus=gain(0,main),arpBus=gain(0,main)
     const warm=filter('lowpass',music.cutoff*1.1,padBus)
@@ -111,8 +121,8 @@ export function soundscape(){
     target(v.main.frequency,m.cutoff*(accent?1.42:1))
     target(v.main.Q,m.resonance*.55)
     target(v.warm.frequency,m.cutoff*1.1)
-    target(v.bassBus.gain,m.bassLevel);target(v.arpBus.gain,m.arpLevel)
-    target(v.padBus.gain,m.padLevel);target(v.kickBus.gain,m.kickLevel*(accent?1.24:1))
+    target(v.bassBus.gain,m.bassLevel*1.12);target(v.arpBus.gain,m.arpLevel*1.32)
+    target(v.padBus.gain,m.padLevel*1.18);target(v.kickBus.gain,m.kickLevel*1.12*(accent?1.24:1))
     target(v.subBus.gain,m.subLevel*(accent?1.12:.18))
     target(v.wet.gain,m.delayMix*.6)
     for(const {delay,feedback,pan} of v.echoes){
@@ -196,24 +206,24 @@ export function soundscape(){
   })
   window.addEventListener('pageshow',e=>{if(e.persisted&&unlocked)unlock()})
   function whoosh(deep=false){
-    if(!voices||mode==='mute')return
+    if(!voices||mode==='mute'||!volumes.sfx)return
     const t=ctx.currentTime,len=deep?.89:.71
     const level=voices.duck.gain
-    ramp(level,.48,.027)
-    level.setValueAtTime(.48,t+.24)
-    level.linearRampToValueAtTime(1,t+len)
-    const f=filter('bandpass',deep?160:300,envelope(t,deep?.54:.38,len,.19))
+    ramp(level,DUCK_FLOOR,DUCK_ATTACK)
+    level.setValueAtTime(DUCK_FLOOR,t+DUCK_HOLD)
+    level.linearRampToValueAtTime(1,t+DUCK_END)
+    const f=filter('bandpass',deep?160:300,envelope(t,whooshGain(deep),len,.19))
     f.frequency.exponentialRampToValueAtTime(deep?2100:3500,t+.23)
     f.frequency.exponentialRampToValueAtTime(deep?260:500,t+len)
     play(voices.buffer,f,len)
   }
   function chime(combo){
-    if(!voices||mode==='mute')return
+    if(!voices||mode==='mute'||!volumes.sfx)return
     whoosh()
     chimeNotes(combo).forEach((note,i)=>{
       for(const echo of [0,1]){
         const t=ctx.currentTime+i*.069+echo*.172
-        tone(i%2?'sine':'triangle',midiToHz(note),envelope(t,echo?.033:.125,.48),t,t+.5)
+        tone(i%2?'sine':'triangle',midiToHz(note),envelope(t,echo?.042:.21,.48),t,t+.5)
       }
     })
   }
@@ -242,17 +252,21 @@ export function soundscape(){
     if(next!==rainLevel){rainLevel=next;ramp(v.rain.gain,next,.8)}
     const direction=Math.abs(car.vy)>1.5?Math.sign(car.vy):0
     if(direction&&direction!==previous&&mode!=='mute'){
-      const o=tone('sine',180,envelope(t,.047,.22),t,t+.23)
+      const o=tone('sine',180,envelope(t,.03,.22),t,t+.23)
       o.frequency.linearRampToValueAtTime(180+direction*90,t+.21)
     }
     previous=direction
   }
   function state(){
     const {biome,next,mix,bpm,cutoff,arpOctave}=music,contextState=ctx?.state||'idle'
-    return {unlocked,muted:mode==='mute',mode,musicOn:mode==='all',sfxOn:mode!=='mute',contextState,
+    const gains=busGains(mode,volumes)
+    const volumePercent={music:Math.round(volumes.music*100),sfx:Math.round(volumes.sfx*100)}
+    return {unlocked,muted:mode==='mute',mode,musicOn:gains.music>0,sfxOn:gains.sfx>0,contextState,
+      volumes:{...volumes},volumePercent,gains,
+      liveGains:master?{master:master.gain.value,music:musicBus.gain.value,sfx:sfxBus.gain.value}:null,
       music:{biome,next,mix,bpm,cutoff,arpOctave,chordIndex:Math.floor(Math.max(0,step-1)/16)%4,step,notes,
-        playing:!!timer&&mode==='all'&&contextState==='running'}}
+        playing:!!timer&&gains.music>0&&contextState==='running'}}
   }
-  return {update,chime,thud,whoosh,setMode,setSoundMode:setMode,cycleMode:()=>setMode(nextMode(mode)),
+  return {update,chime,thud,whoosh,setVolume,setMode,setSoundMode:setMode,cycleMode:()=>setMode(nextMode(mode)),
     setMuted:v=>setMode(v?'mute':lastMode),state}
 }

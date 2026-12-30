@@ -53,7 +53,7 @@ export function gates(scene){
   })
   mat.forceSinglePass=true
   const mesh=new T.InstancedMesh(geo,mat,n)
-  const colors={water:0x13efff,bridge:0xffad24,mid:0xff3293,high:0x9d6bff}
+  const colors={water:0x58d6d3,bridge:0xe2ad67,mid:0xdd835b,high:0x71a8e3}
   const o=new T.Object3D()
   const centers=rings.map((r,i)=>{
     const p=point(r.s,r.lateral,r.alt)
@@ -73,7 +73,7 @@ export function gates(scene){
       float y=v.y-abs(v.x)*.65+.4;
       float d=min(abs(y),abs(y-.42));
       float k=(1.-smoothstep(.07,.16,d))*(1.-smoothstep(.56,.73,abs(v.x)));
-      gl_FragColor=vec4(vec3(.48,2.8,3.6)*(k+exp(-d*7.)*.46),.86+.14*sin(time*6.));
+      gl_FragColor=vec4(vec3(.73,2.,2.5)*(k+exp(-d*7.)*.46),.86+.14*sin(time*6.));
     }`
   }))
   // A short-lived expanding front travels with the burst, ahead of the chase camera.

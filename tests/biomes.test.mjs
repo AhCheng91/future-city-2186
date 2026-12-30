@@ -15,7 +15,7 @@ test('实际门坐标、窗口和地图四至',()=>{
   assert.deepEqual(lengths,[0,1150,1150+330*Math.PI,2300+330*Math.PI,2300+660*Math.PI])
   assert.equal(blendHalf*2,280)
   assert.deepEqual(bounds,{minX:0,maxX:660,minZ:-905,maxZ:905})
-  assert.deepEqual(biomes.map(b=>b.color),['#67faff','#3ff0d8','#ffb24d','#c2a6ff'])
+  assert.deepEqual(biomes.map(b=>b.color),['#69baca','#66c5aa','#d7a46b','#a5ccda'])
 })
 test('归一化颜色运算和八位距离',()=>{
   assert.deepEqual(hexToRgb('#ff0000'),[1,0,0])
@@ -124,5 +124,49 @@ for(const b of [biomes[0],biomes[2]])test(b.id+' 弯道前方400至600米内有�
       const along=dx*car.tx+dz*car.tz,offset=dx*car.nx+dz*car.nz
       return along>395&&along<660&&Math.abs(Math.atan2(offset,along)-.032)<.25
     }))
+  }
+})
+
+function hsl([r,g,b]){
+  const hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo
+  if(!d)return {h:0,s:0}
+  const h=hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d
+  return {h:(h*60+360)%360,s:d/(1-Math.abs(hi+lo-1))}
+}
+test('轨道全色板为低饱和冷银蓝，保留清冷星空',()=>{
+  const p=resolvePalette('orbital','morning')
+  assert.equal(p.stars,1)
+  for(const rgb of Object.values(p).filter(Array.isArray)){
+    const {h,s}=hsl(rgb)
+    assert.ok(h>=190&&h<=240&&rgb[2]>=rgb[0]&&s<=.45,JSON.stringify({rgb,h,s}))
+  }
+})
+test('云层径向淡出，极光移除洋红',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const sky=readFileSync('src/world/sky.js','utf8')
+  const sea=readFileSync('src/world/biomes/orbital.js','utf8')
+  assert.ok(!sky.includes('vec3(.88,.09,1.46)')&&sky.includes('vec3(.35,.78,.92)'))
+  assert.match(sea,/radialFade\(v\)/)
+  assert.doesNotMatch(sea,/0x569dff|0x87fbff|smoothstep\(\.38,\.5,abs/)
+})
+
+// Mean HSL saturation of these nine morning colors in v3.0, before tone mapping.
+const baseline={neon:.83090,abyss:.83721,solaris:.80503,orbital:.78917}
+for(const {id} of biomes)test(id+' 晴晨九色平均饱和度较 v3.0 降低至少三成',()=>{
+  const p=resolvePalette(id,'morning')
+  const keys=['zenith','sky','horizon','fog','sun','ambient','ground','beam','secondary']
+  const mean=keys.reduce((sum,key)=>sum+hsl(p[key]).s,0)/keys.length
+  assert.ok(mean<=Math.min(.46,baseline[id]*.70),String(mean))
+  if(id==='neon')for(const rgb of Object.values(p).filter(Array.isArray)){
+    const {h,s}=hsl(rgb)
+    assert.ok(h<290||h>345||s<=.45)
+  }
+})
+
+for(const weather of ['dusk','rain'])test('轨道 '+weather+' 仍保留钢蓝与冷银',()=>{
+  const p=resolvePalette('orbital',weather)
+  for(const key of ['sky','horizon','fog','beam','secondary']){
+    const [r,g,b]=p[key]
+    assert.ok(b>=g&&g>=r,key)
   }
 })

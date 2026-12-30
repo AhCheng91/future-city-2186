@@ -88,11 +88,26 @@ async function photo(name,code=''){
     biome,biomeName,biomeFrom,biomeTo,biomeMix,district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov}=state
   report.screenshots.push({file,width,height,drawCalls,triangles,mode,weather,quality,effective,time,
     s,lateral,speed,altitude,ringIndex,ringsPassed,nextRingDistance,combo,score,boost,turbo,turboCharge,
-    biome,biomeName,biomeFrom,biomeTo,biomeMix,district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov})
+    biome,biomeName,biomeFrom,biomeTo,biomeMix,district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov,
+    volumePercent:state.audio.volumePercent})
   await writeFile(output+'/'+file,png)
   console.log(file,width,height,drawCalls+' calls',triangles+' tris',Date.now()-start+' ms')
   assert.deepEqual([width,height],name.includes('landscape')?[1688,780]:name.includes('mobile')?[780,1688]:[1280,720])
-  assert.ok(drawCalls>10&&triangles>1000)
+  assert.ok(drawCalls>10&&drawCalls<=(name.includes('mobile')?125:140))
+  assert.ok(triangles>1000&&triangles<=380000)
+  assert.equal(drawerOpen,name.includes('drawer'))
+  if(name.includes('solaris')){
+    assert.equal(biome,'solaris')
+    assert.ok(s>=state.circuitLength/2+200&&s<=state.circuitLength/2+950)
+    assert.ok(drawCalls<=105)
+  }
+  if(drawerOpen){
+    assert.deepEqual(state.audio.volumePercent,{music:80,sfx:50})
+    assert.ok(await evaluate(`[...document.querySelectorAll('#drawer input')].every(slider=>{
+      const r=slider.getBoundingClientRect()
+      return r.top>0&&r.bottom<innerHeight&&slider.nextElementSibling.value===slider.value+'%'
+    })`))
+  }
   if(report.issues.length)throw Error('Browser errors')
 }
 const hero="c.setQuality('balanced');c.setMode('drive');c.restart();c.setAllTechniques(true);c.setWeather('morning');c.setDrawer(false)"
@@ -133,13 +148,14 @@ try{
     const trial=hero+`;c.teleport({s:4,alt:4,speed:22});c.advance(3.25);
       c.teleport({s:237,lateral:-8,alt:38,speed:29});c.advance(2.5)`
     const pose=(s,alt,speed,lateral=0)=>trial+`;c.teleport({s:${s},alt:${alt},speed:${speed},lateral:${lateral}})`
-    await photo('01-mobile-biome1-neon',pose(659,10,32))
-    await photo('02-mobile-biome2-abyss',pose(1618,10,30))
-    await photo('03-mobile-biome3-solaris',pose(2824,14,31))
-    await photo('04-mobile-biome4-orbital',pose(3818,50,38,-6))
-    await photo('05-mobile-transition-horizon',pose(1150,10,30,2))
+    const wide=";c.setCameraPose('panorama')"
+    await photo('01-mobile-neon-v31',pose(659,10,32))
+    await photo('02-mobile-abyss-v31',pose(1618,10,30))
+    await photo('03-mobile-solaris-v31',pose(2534,13.5,32)+wide)
+    await photo('04-mobile-orbital-v31',pose(3798,48,38,-6)+wide)
+    await photo('05-mobile-drawer-volumes-v31',pose(659,10,32)+';c.setDrawer(true)')
     await metrics(false)
-    await photo('06-desktop-odyssey',pose(2210,10,30))
+    await photo('06-desktop-solaris-v31',pose(2612,16,30)+wide)
   }
   if(!quick){
     await metrics(true)

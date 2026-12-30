@@ -85,10 +85,10 @@ export function dof(renderer,camera) {
     void main(){
       vec3 color=texture2D(source,v).rgb;
       if(enabled) color=mix(color,texture2D(soft,v).rgb,clamp(circle(v)*.72,0.,1.));
-      color+=texture2D(bloom,v).rgb*.44;
+      color+=texture2D(bloom,v).rgb*.35;
       vec2 p=v-.5;
       color*=1.-.67*dot(p,p);
-      color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,1.13);
+      color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,.96);
       color=max(color,vec3(0.));
       gl_FragColor=vec4(color,1.);
       #include <tonemapping_fragment>

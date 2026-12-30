@@ -68,7 +68,7 @@ export function driveController(layout,onTurbo){
     for(const k of keys)lift+=liftKeys[k]||0
     for(const v of holds.values())lift+=v
     if(lift)target=null
-    if(target!==null)lift=clamp((target-car.alt)*.16,-1,1)
+    if(target!==null)lift=clamp((target-car.alt)*.23,-1,1)
     car.speed=accelerate(car.speed,gas,g,dt)
     car.vl=damp(car.vl,steer*Math.min(28,10+car.speed*.32),6.5,dt)
     const impact=physics.move(car,dt,lift)
@@ -79,6 +79,6 @@ export function driveController(layout,onTurbo){
     position()
     return impact
   }
-  return {car,step,place,reset,release,enable,physics,axes:stick.axes,
+  return {car,step,place,position,reset,release,enable,physics,axes:stick.axes,
     target:m=>{target=heightLimit(m)},setSpeed:s=>{if(enabled)car.speed=70*clamp(s,0,1)}}
 }

@@ -59,25 +59,25 @@ export function canal(scene) {
           vec2 uv=proj.xy/proj.w*.5+.5;
           vec2 perturb=wave*vec2(.023,.046)*(.2+min(1.,view.y*5.));
           vec3 mirror=texture2D(reflection,clamp(uv+perturb,.001,.999)).rgb;
-          color=mix(deep*.72,mirror*mix(vec3(.54,.67,.79),vec3(.96,.74,.45),heat),.56+.39*f);
+          color=mix(deep*.72,mirror*mix(vec3(.54,.67,.79),vec3(.82,.73,.62),heat),.56+.39*f);
           float glitter=pow(max(0.,dot(ray,lightDir)),780.);
           color+=glitter*sun*1.55*(1.-rain);
         }
         float crestHeat=smoothstep(-.26,.36,wave.y+.2*wave.x);
-        color+=bio*vec3(.018,.32,.22)*(.54+wave.y*.6)+heat*(vec3(.045,.21,.27)+vec3(.18,.079,.015)*crestHeat);
+        color+=bio*vec3(.05,.21,.19)*(.54+wave.y*.6)+heat*(vec3(.046,.127,.16)+vec3(.11,.07,.03)*crestHeat);
         // Fine capillary crests become visible towards the bottom of the frame.
         float nearWater=smoothstep(.12,.62,view.y);
         float crest=smoothstep(.13,.51,wave.y+.23*wave.x);
         color*=1.+nearWater*(wave.y*.54+wave.x*.16);
         color+=nearWater*crest*mix(sky,sun,.25)*(.13+rain*.36);
         float foam=smoothstep(18.43,19.,abs(ribbon.y-.5)*38.+wave.x*.39);
-        color+=edge*foam*3.1*(.7+wave.y)*(.82-rain*.52);
+        color+=edge*foam*2.2*(.7+wave.y)*(.82-rain*.52);
         // Project fine longitudinal energy lines onto the water during a sprint.
         if(power>.001){
           float range=length(craft-world.xz);
           vec2 grid=vec2(ribbon.x*5.-time*8.,ribbon.y*16.);
           vec2 lines=1.-smoothstep(vec2(.01),vec2(.06),abs(fract(grid)-.5));
-          color+=vec3(.04,.81,1.8)*power*(.07*lines.x+.19*lines.y)*exp(-range*.053);
+          color+=vec3(.16,.47,.72)*power*(.07*lines.x+.19*lines.y)*exp(-range*.053);
         }
         gl_FragColor=vec4(color,1.);
       }`,

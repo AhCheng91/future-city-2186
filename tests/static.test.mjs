@@ -42,7 +42,7 @@ test('源码无远程资源和外部图片加载',()=>{
 })
 test('版本号与测试脚本',()=>{
   const pkg=JSON.parse(read('package.json'))
-  assert.equal(pkg.version,'3.0.0');assert.equal(pkg.scripts.test,'node --test tests/*.test.mjs')
+  assert.equal(pkg.version,'3.1.0');assert.equal(pkg.scripts.test,'node --test tests/*.test.mjs')
 })
 test('三种天气、飞行与壁纸按钮',()=>{
   const s=read('index.html')
@@ -64,4 +64,34 @@ test('无外部媒体',()=>{
   const re=/<audio|\.(mp3|wav|ogg|webp|jpe?g|png)\b/i
   assert.doesNotMatch(read('index.html'),re)
   for(const f of readdirSync('src',{recursive:true}))if(/\.(js|css)$/.test(f))assert.doesNotMatch(read('src/'+f),re)
+})
+
+test('双音量滑块有百分比读数与名称',()=>{
+  const html=read('index.html')
+  for(const [kind,label] of [['music','音乐音量'],['sfx','音效音量']]){
+    const id=kind+'Volume'
+    const input=html.match(new RegExp('<input id="'+id+'"[^>]*>'))?.[0]
+    assert.ok(input?.includes(label))
+    for(const key of ['type="range"','min="0"','max="100"','step="1"','aria-valuetext','aria-label'])assert.ok(input.includes(key))
+    assert.ok(html.includes('<output for="'+id+'">'))
+  }
+})
+test('发布目录不超过 800 KiB（819200 字节）',()=>{
+  const files=readdirSync('dist',{recursive:true,withFileTypes:true}).filter(f=>f.isFile())
+  const bytes=files.reduce((n,f)=>n+readFileSync(f.parentPath+'/'+f.name).length,0)
+  assert.ok(bytes>0&&bytes<=819200,String(bytes))
+})
+test('v3.1 六张截图、抽屉状态、预算与完整浏览器验收',async()=>{
+  // Share the PNG decoder and budget checks with the standalone verifier.
+  await import('../scripts/verify.mjs')
+  const {controls,screenshots}=JSON.parse(read('screenshots/report.json'))
+  assert.ok(controls.passed>=80&&controls.passed===Object.keys(controls.checks).length)
+  assert.deepEqual(screenshots.map(s=>s.file),[
+    '01-mobile-neon-v31.png','02-mobile-abyss-v31.png','03-mobile-solaris-v31.png',
+    '04-mobile-orbital-v31.png','05-mobile-drawer-volumes-v31.png','06-desktop-solaris-v31.png'
+  ])
+  assert.deepEqual(screenshots.map(s=>s.drawerOpen),[false,false,false,false,true,false])
+  assert.deepEqual(screenshots.slice(0,4).map(s=>s.biome),['neon','abyss','solaris','orbital'])
+  const desktop=screenshots[5]
+  assert.deepEqual([desktop.width,desktop.height,desktop.biome],[1280,720,'solaris'])
 })

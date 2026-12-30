@@ -24,7 +24,7 @@ import { hud } from './ui/hud.js'
 
 import { point,sample,L,deltaS } from './pure/circuit.js'
 import { hudState } from './pure/hudModel.js'
-import { race,rings,checkRings,tickRace,ringGuide,nextIndex } from './pure/rings.js'
+import { race,rings,checkRings,ringMagnet,tickRace,ringGuide,nextIndex } from './pure/rings.js'
 import { triggerTurbo } from './pure/turbo.js'
 import { readRecords,saveRecords,updateRecords } from './pure/records.js'
 import { soundscape } from './audio/soundscape.js'
@@ -55,6 +55,16 @@ export function App(capture){
   const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)}
   let records=readRecords(storage),hudHidden=false
   const prior={},camFrame={},farFrame={}
+  function onPass(event){
+    if(event.hit){
+      energy.fire(event.ring,car)
+      audio.chime(event.combo)
+    }
+    if(event.lap){
+      records=updateRecords(records,{lapMs:event.lapTime*1000,score:game.score})
+      saveRecords(storage,records);meter.complete(event,records,clock)
+    }
+  }
   function simulate(dt){
     clock+=dt
     if(mode==='orbit'){orbit.step(dt,pos);return}
@@ -64,17 +74,11 @@ export function App(capture){
     const biome=biomeAt(car.s)
     if(biome!==biomeAt(prior.s))meter.enter(biome.name,clock)
     if(impact)audio.thud(impact)
-    const event=checkRings(game,prior,car)
-    if(event?.hit){
-      energy.fire(event.ring,car)
-      audio.chime(event.combo)
-    }
-    if(event?.lap){
-      records=updateRecords(records,{lapMs:event.lapTime*1000,score:game.score})
-      saveRecords(storage,records);meter.complete(event,records,clock)
-    }
+    const next=rings[game.ringIndex]
+    if(game.armed[next.id]&&car.travel>prior.travel&&ringMagnet(car,next,dt))drive.position()
+    checkRings(game,prior,car,onPass)
     spray.step(dt,car)
-    followAlt=damp(followAlt,car.alt,11,dt)
+    followAlt=damp(followAlt,car.alt,16,dt)
     const target=chaseFov(car.speed,game.boost,game.turbo)
     driveFov=damp(driveFov,target,target>driveFov?13:3.8,dt)
   }
@@ -117,6 +121,11 @@ export function App(capture){
       camera.position.set(car.x+car.nx*pos.x-car.tx*pos.z,Math.max(.55,car.y+pos.y),car.z+car.nz*pos.x-car.tz*pos.z)
       camera.lookAt(look.set(car.x,car.y,car.z))
       fov=narrow?55:50
+    }else if(frame==='panorama'){
+      const back=narrow?12:13,up=narrow?6.1:6.3
+      camera.position.set(car.x-car.tx*back,car.y+up,car.z-car.tz*back)
+      camera.rotation.set(narrow?-.036:-.068,car.yaw-.023,0,'YXZ')
+      fov=narrow?78:64
     }else if(frame==='canal'||frame==='aerial'){
       if(frame==='canal'){
         point(car.s+6,3,1.15,camFrame);point(car.s+165,0,18,farFrame)
@@ -235,6 +244,7 @@ export function App(capture){
       document.body.classList.toggle('hud-hidden',hudHidden)
       dirty=true
     },
+    setVolume(kind,value){audio.setVolume(kind,value);sync()},
     setSoundMode(id){audio.setMode(id);sync()},
     setMuted(v){audio.setMuted(v);sync()},
     triggerTurbo(){
@@ -258,7 +268,7 @@ export function App(capture){
     setSpeed(s){drive.setSpeed(s);driveFov=chaseFov(car.speed);dirty=true},
     setOrbit(params){api.setMode('orbit');orbit.set(params);moving=1;dirty=true},
     setCameraPose(name){
-      if(!['hero','canal','closeup','aerial'].includes(name))return
+      if(!['hero','canal','closeup','aerial','panorama'].includes(name))return
       pose=name;locked=dirtyPose=dirty=true;moving=1
     },
     lockCamera(v){locked=!!v;if(!locked)pose=null;dirty=true},
@@ -281,7 +291,8 @@ export function App(capture){
   function sync(){
     effective=flags.effective(quality)
     document.querySelector('#tools').hidden=mode!=='drive'
-    drawBars(mode,climate,audio.state().mode);drawPanel(drawerOpen,quality,effective)
+    const sound=audio.state()
+    drawBars(mode,climate,sound.mode);drawPanel(drawerOpen,quality,effective,sound.volumePercent)
     dirty=true
   }
   function tick(now){

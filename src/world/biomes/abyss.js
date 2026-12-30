@@ -7,9 +7,9 @@ import {model} from '../geometry.js'
 import {grid,skyline,particles} from './common.js'
 
 export function abyss(root,far,layout,m){
-  const b=biomes[1],rand=mulberry32(372),cyan=0x34ffec,violet=0x966bff
-  const main=skyline(far,m,0x338a99),reef=skyline(root,m,0x89eee9)
-  const dust=particles(root,b,0x70faed,480,208)
+  const b=biomes[1],rand=mulberry32(372),cyan=0x66c8c2,pearl=0x8fb4cf
+  const main=skyline(far,m,0x446e78),reef=skyline(root,m,0x7cb6b4)
+  const dust=particles(root,b,0x83c0bd,480,208)
   const arch=(s,width,height)=>Array.from({length:33},(_,j)=>{
     const a=Math.PI*j/32
     return point(s,width*Math.cos(a),height*Math.sin(a)**.7)
@@ -17,12 +17,12 @@ export function abyss(root,far,layout,m){
   const gate=layout.landmarks.find(p=>p.id==='domeGate')
   for(const offset of [-6,6]){
     main.tube(arch(gate.s+offset,81,132),3.3)
-    main.tube(arch(gate.s+offset-3,81,132),1.5,cyan,4.5)
+    main.tube(arch(gate.s+offset-3,81,132),1.5,cyan,3.2)
   }
   for(const s of layout.ribs){
     reef.tube(arch(s,64,87),1.28)
     reef.tube(arch(s-1.25,64,87),.52,cyan,3.1)
-    reef.tube(arch(s,61,84),.26,violet,2.1)
+    reef.tube(arch(s,61,84),.26,pearl,2.1)
   }
   const shell=grid(144,32,(u,v)=>point(1200+u*945,64*Math.cos(v*Math.PI),87*Math.sin(v*Math.PI)**.7))
   const time={value:0}
@@ -41,7 +41,7 @@ export function abyss(root,far,layout,m){
         vec2 grid=abs(fract(v*vec2(36.,16.)+.5)-.5);
         float seam=1.-smoothstep(.001,.014,min(grid.x,grid.y));
         float pulse=pow(.5+.5*sin(97.*v.x+sin(13.*v.y+time*.32)*1.9+time*.4),5.);
-        vec3 c=mix(vec3(.017,.19,.26),vec3(.18,.86,.96),.27*pulse+fresnel*.55+.38*seam);
+        vec3 c=mix(vec3(.033,.125,.17),vec3(.22,.58,.66),.27*pulse+fresnel*.55+.38*seam);
         gl_FragColor=vec4(c,(.115+.26*fresnel+.35*seam+.12*pulse)*(1.-smoothstep(220.,550.,dist)));
       }`
   })
@@ -53,18 +53,18 @@ export function abyss(root,far,layout,m){
     for(let j=0;j<6;j++){
       const points=Array.from({length:126},(_,i)=>point(b.start+(b.end-b.start)*i/125,
         side*(24+j*5.5+(j?Math.sin(i*.76+j*3)*3.1:0)),.42))
-      reef.tube(points,j?.18:.48,j%3?0x21cbd3:cyan,2)
+      reef.tube(points,j?.18:.48,j%3?0x559fa7:cyan,2)
     }
   }
   floor.finish()
   function jelly(batch,s,lat,h,i){
     const p=point(s,lat),r=Math.min(44,h*.226),y=h-r*.68
-    const tint=i%2?violet:cyan
+    const tint=i%2?pearl:cyan
     batch.pillar(p,0,y*.81,r*.36,r*.12)
     batch.pillar(p,y*.42,y*.54,r*.17,r*.42,tint,1.4)
     const cap=new T.SphereGeometry(r,18,7,0,Math.PI*2,0,Math.PI*.53).scale(1,.68,1).translate(p.x,y,p.z)
     batch.add(cap,tint,.74)
-    batch.hoop(p,y,r,.045*r,tint,3.5)
+    batch.hoop(p,y,r,.045*r,tint,2.45)
     batch.hoop(p,y+.21*r,r*.955,r*.018,cyan,2.4)
     for(let k=0;k<9;k++){
       const a=k*Math.PI*2/9
@@ -89,14 +89,14 @@ export function abyss(root,far,layout,m){
   for(let i=0;i<76;i++){
     const s=1190+rand()*969,l=(i%2?1:-1)*(48+rand()*29),h=rand()*44+5
     const p=point(s,l),tip=point(s+6,l,h)
-    reef.beam(p,tip,.51,i%3?cyan:violet,1.45)
+    reef.beam(p,tip,.51,i%3?cyan:pearl,1.45)
     for(let j=0;j<4;j++){
       const a=point(s+j,l,h*(.3+j*.115)),end=point(s+rand()*14-4,l+rand()*12-6,h*(.62+j*.1))
-      reef.beam(a,end,.32,i%2?violet:cyan,2.6)
+      reef.beam(a,end,.32,i%2?pearl:cyan,2.6)
     }
   }
   main.finish();reef.finish()
-  const orbs=new T.InstancedMesh(new T.SphereGeometry(1,7,5),m.light(0x62fff3,4),86)
+  const orbs=new T.InstancedMesh(new T.SphereGeometry(1,7,5),m.light(0x89cec9,2.1),86)
   const halos=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
     depthWrite:false,transparent:true,blending:T.AdditiveBlending,
     vertexShader:`varying vec2 v;
@@ -106,7 +106,7 @@ export function abyss(root,far,layout,m){
         p.xy+=position.xy*length(instanceMatrix[0].xyz)*14.;
         gl_Position=projectionMatrix*p;
       }`,
-    fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(.05,1.,.78,exp(-length(v)*8.));}`
+    fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(.22,.6,.56,exp(-length(v)*9.));}`
   }),orbs.count)
   orbs.frustumCulled=halos.frustumCulled=false;root.add(orbs,halos)
   const o=new T.Object3D(),seeds=Array.from({length:orbs.count},(_,i)=>({
@@ -114,8 +114,8 @@ export function abyss(root,far,layout,m){
   }))
   return (w,t)=>{
     dust(t);time.value=t
-    main.lit.color.setScalar(.91+.16*Math.sin(t*1.42))
-    reef.lit.color.setScalar(.92+.17*Math.sin(t*1.2))
+    main.lit.color.setScalar(.73+.05*Math.sin(t*1.42))
+    reef.lit.color.setScalar(.72+.06*Math.sin(t*1.2))
     if(!root.visible)return
     seeds.forEach(({p,radius},i)=>{
       o.position.set(p.x+Math.cos(t*.43+i)*1.6,p.y+Math.sin(t*.72+i)*2.3,p.z)

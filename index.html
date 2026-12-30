@@ -51,6 +51,21 @@
         <div class="pair">声音<nav class="segments" id="soundModes" aria-label="声音模式">
           <button data-id="all">全开</button><button data-id="sfx">仅音效</button><button data-id="mute">静音</button>
         </nav></div>
+        <div class="volume">
+          <label for="musicVolume"><span aria-hidden="true">♪</span> 音乐音量</label>
+          <input id="musicVolume" data-volume="music" type="range" min="0" max="100" step="1" value="80" aria-label="♪ 音乐音量" aria-valuetext="80%">
+          <output for="musicVolume">80%</output>
+        </div>
+        <div class="volume">
+          <label for="sfxVolume">
+            <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none">
+              <path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/>
+            </svg>
+            音效音量
+          </label>
+          <input id="sfxVolume" data-volume="sfx" type="range" min="0" max="100" step="1" value="50" aria-label="🔊 音效音量" aria-valuetext="50%">
+          <output for="sfxVolume">50%</output>
+        </div>
         <div class="pair">画质<nav class="segments" id="tiers" aria-label="画质档位">
           <button data-id="low">流畅</button><button data-id="balanced">均衡</button><button data-id="ultra">极致</button>
         </nav></div>

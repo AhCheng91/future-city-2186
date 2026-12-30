@@ -8,7 +8,9 @@ export function volumetric(scene){
   const beams=Array.from({length:48},(_,i)=>{
     const b=biomes[Math.floor(i/12)]
     const p=point(b.start+(i%12+.22)*(b.end-b.start)/12,(i%2?1:-1)*(6+rand()*11))
-    return [p.x,p.z,64+rand()*64,5+rand()*10,(i%4===1?-.58:.64),.64+rand()*.44]
+    const span=64+rand()*64,width=5+rand()*10,intensity=.64+rand()*.44
+    const desert=b.id==='solaris'
+    return [p.x,p.z,span,desert?width*1.6:width,desert?.42:i%4===1?-.58:.64,desert?intensity*.7:intensity]
   })
   const u={
     time:{value:0},rain:{value:0},color1:{value:null},color2:{value:null},gain:{value:1},slope:{value:0},

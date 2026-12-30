@@ -7,11 +7,11 @@ const shots='screenshots/'
 const report=JSON.parse(readFileSync(shots+'report.json','utf8'))
 const files=report.screenshots.map(s=>s.file)
 const html=readFileSync('index.html','utf8')
-for(const id of ['hudPill','menu','drawer','soundModes','telemetry','biomeToast'])assert.ok(html.includes('id="'+id+'"'))
+for(const id of ['hudPill','menu','drawer','soundModes','musicVolume','sfxVolume','telemetry','biomeToast'])assert.ok(html.includes('id="'+id+'"'))
 assert.doesNotMatch(html,/id="(race|stats|open|speedometer)"/)
-const required=['01-mobile-biome1-neon','02-mobile-biome2-abyss','03-mobile-biome3-solaris',
-  '04-mobile-biome4-orbital','05-mobile-transition-horizon','06-desktop-odyssey']
-assert.deepEqual(files.slice(0,6),required.map(s=>s+'.png'))
+const required=['01-mobile-neon-v31','02-mobile-abyss-v31','03-mobile-solaris-v31',
+  '04-mobile-orbital-v31','05-mobile-drawer-volumes-v31','06-desktop-solaris-v31']
+assert.deepEqual(files,required.map(s=>s+'.png'))
 for(const key of ['consoleErrors','pageExceptions','logErrors','failedRequests','externalRequests'])assert.equal(report[key],0)
 if(report.controlsRun){
   assert.equal(report.controlsRun.issues.length,0)
@@ -19,9 +19,11 @@ if(report.controlsRun){
 }
 assert.equal(report.issues.length,0)
 assert.equal(report.failure,undefined)
-assert.ok(report.controls?.passed>=56)
-assert.ok(report.ringCount>=24&&report.ringCount<=28)
-for(const id of ['hudMinimal','hudDrawer','menuToggle','eyeHidden','soundModes','audioMusic','musicBiomeMorph','biomeToast','biomeTransition','radarBiomes']){
+assert.ok(report.controls?.passed>=80)
+assert.ok(report.ringCount===28)
+for(const id of ['hudMinimal','hudDrawer','menuToggle','eyeHidden','soundModes','audioMusic','musicBiomeMorph','biomeToast','biomeTransition','radarBiomes',
+  'volumeDefaults','volumeSliders','volumeAccessibility','volumePersistence','volumeNodesAfterReload','volumeModeall','volumeModesfx',
+  'volumeModemute','volumeIsolation','sweep72','sweep120','sweepSeam','magnet']){
   assert.ok(report.controls.checks[id],id)
 }
 assert.equal(report.biomeCount,4)
@@ -38,19 +40,25 @@ function directory(path){
 }
 directory('dist')
 const total=Object.values(sizes).reduce((a,b)=>a+b,0)
-assert.ok(total<=950000)
+assert.ok(total<=819200)
 console.log('dist',sizes,total,'bytes')
-const [neon,abyss,solaris,orbital,transition,desktop]=report.screenshots
+const [neon,abyss,solaris,orbital,drawer,desktop]=report.screenshots
 for(const shot of report.screenshots){
   assert.equal(shot.quality,'balanced')
   assert.ok(Object.values(shot.effective).every(Boolean))
-  assert.ok(!shot.drawerOpen&&!shot.hudHidden&&shot.mode==='drive')
+  assert.equal(shot.drawerOpen,shot===drawer)
+  assert.ok(!shot.hudHidden&&shot.mode==='drive')
+  assert.equal(shot.weather,'morning')
 }
 assert.deepEqual([neon,abyss,solaris,orbital].map(s=>s.biome),report.distinctBiomes)
 assert.ok(1150-neon.s>=400&&1150-neon.s<=600)
-assert.ok(3336.726-solaris.s>=400&&3336.726-solaris.s<=600)
+for(const shot of [solaris,desktop]){
+  assert.equal(shot.biome,'solaris')
+  assert.ok(shot.s>=report.circuitLength/2+200&&shot.s<=report.circuitLength/2+950)
+  assert.ok(shot.drawCalls<=105&&shot.triangles<=380000)
+}
 assert.ok(orbital.altitude>=42&&orbital.altitude<=52)
-assert.equal(transition.biomeMix,.5)
+assert.deepEqual(drawer.volumePercent,{music:80,sfx:50})
 assert.equal(desktop.width,1280)
 assert.ok(Object.values(report.controls.techniques).length===5)
 for(const change of Object.values(report.controls.techniques))assert.ok(change.mean>.1&&change.max>20)
@@ -98,7 +106,21 @@ for(const [n,file] of files.entries()){
   const {data,channels}=decode(file,width,height)
   const shot=report.screenshots[n]
   assert.deepEqual([shot.width,shot.height],[width,height])
-  assert.ok(shot.drawCalls>10&&shot.drawCalls<=150&&shot.triangles>1000&&shot.triangles<=450000)
+  assert.ok(shot.drawCalls>10&&shot.drawCalls<=(shot===desktop?140:125)&&shot.triangles>1000&&shot.triangles<=450000)
+  if(shot===orbital){
+    // Sample the unobstructed cloud bank above the car, left of the guide ring.
+    let dark=0,purple=0,silver=0,count=0
+    for(let y=850;y<1130;y++)for(let x=110;x<440;x++){
+      const i=(y*width+x)*channels,r=data[i],g=data[i+1],b=data[i+2]
+      const luma=(r+2*g+b)/4
+      if(luma<50)dark++
+      if(b>g+12&&r>g+9)purple++
+      if(luma>155&&b>=g&&g>=r)silver++
+      count++
+    }
+    assert.ok(dark/count<.001&&purple/count<.001&&silver/count>.9)
+    console.log('云海像素',count,'暗点',dark,'紫点',purple,'浅银蓝',silver)
+  }
   const pixels=width*height
   let sum=0,squares=0,blacks=0
   for(let i=0;i<data.length;i+=channels){

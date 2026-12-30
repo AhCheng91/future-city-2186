@@ -11,6 +11,10 @@ const rows={
 export function inspector(api){
   const panel=document.querySelector('#drawer'), open=document.querySelector('#menu')
   const tiersUI=segment('tiers',api.setQuality)
+  const sliders=panel.querySelectorAll('input[data-volume]')
+  for(const slider of sliders){
+    slider.oninput=()=>api.setVolume(slider.dataset.volume,slider.valueAsNumber/100)
+  }
   const controls={}
   for(const [key,[name,description]] of Object.entries(rows)){
     const row=document.createElement('button')
@@ -27,7 +31,14 @@ export function inspector(api){
   const close=()=>api.setDrawer(false)
   document.querySelector('#backdrop').onclick=panel.querySelector('.close').onclick=close
   window.addEventListener('keydown',e=>{if(e.key==='Escape')close()})
-  return (shown,quality,flags)=>{
+  return (shown,quality,flags,percent)=>{
+    for(const slider of sliders){
+      const n=percent[slider.dataset.volume],text=n+'%'
+      if(slider.valueAsNumber!==n)slider.value=n
+      slider.style.setProperty('--fill',text)
+      slider.setAttribute('aria-valuetext',text)
+      slider.nextElementSibling.value=text
+    }
     document.body.classList.toggle('inspecting',shown)
     panel.inert=!shown
     open.setAttribute('aria-expanded',shown)

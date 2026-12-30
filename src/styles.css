@@ -62,7 +62,18 @@ header{z-index:3;left:var(--left);right:var(--right);top:var(--top);height:40px;
 .close{position:absolute;right:10px;top:9px;width:36px;height:36px;font:24px Arial;border-radius:50%;background:#c7ecff12}
 h1{font-size:18px;line-height:24px;margin:0 0 14px;letter-spacing:2px}
 .pair,.all,.segments{display:flex;gap:10px;align-items:center;justify-content:space-between}
-.pair,#weather,.all{margin-top:10px}
+.pair,#weather,.all{margin-top:8px}
+.volume{display:grid;grid-template-columns:84px 1fr 38px;gap:8px;align-items:center;font-size:13px;color:#d4e8f5}
+.volume:has(#musicVolume){margin-top:5px}
+.volume label{display:flex;align-items:center;gap:4px}
+.volume label :is(span,svg){width:16px;height:16px;text-align:center;font:16px/16px sans-serif}
+.volume output{color:#a3f9ff;text-align:right;font:600 13px ui-monospace,monospace}
+.volume input{appearance:none;width:100%;min-width:0;height:42px;margin:0;touch-action:none;overscroll-behavior:contain;
+  background:linear-gradient(to right,#56bfcc,var(--cyan) var(--fill),#41596d var(--fill)) center/100% 4px no-repeat;
+  accent-color:var(--cyan);cursor:pointer;border-radius:6px}
+.volume input:focus-visible{outline:1px solid var(--cyan);outline-offset:1px}
+.volume input::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border:2px solid #d3fbff;border-radius:50%;background:#67dee7;box-shadow:0 0 10px #63e9ff52}
+.volume input::-moz-range-thumb{width:13px;height:13px;border:2px solid #d3fbff;border-radius:50%;background:#67dee7}
 .segments{flex:auto;padding:3px;gap:2px;border-radius:14px;background:#010b188c}
 .segments button{height:34px;flex:1;border-radius:11px;font-size:13px}
 .segments [aria-pressed=true],#allOn{background:linear-gradient(110deg,#167a917a,#33cdda47);color:#a3f9ff;box-shadow:inset 0 0 0 1px #6aedff7d}
@@ -70,7 +81,7 @@ h1{font-size:18px;line-height:24px;margin:0 0 14px;letter-spacing:2px}
 #tierHint,.desc,#telemetryDetail{font-size:11px;color:#b1c9dc;margin:4px 0;line-height:16px;text-align:right}
 #score{font-size:12px;color:var(--gold)}
 #switches{margin-top:9px;border-top:1px solid #b8dfff24}
-#switches button{width:100%;height:51px;border-bottom:1px solid #b8dfff1f;justify-content:space-between;text-align:left;touch-action:pan-y}
+#switches button{width:100%;height:46px;border-bottom:1px solid #b8dfff1f;justify-content:space-between;text-align:left;touch-action:pan-y}
 .desc{display:block;font-weight:400;margin:0;text-align:left}
 #switches i{position:relative;width:38px;height:22px;background:#3a4f62;border-radius:15px;transition:.2s}
 #switches i:before{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;background:#e8f6ff;border-radius:100%;transition:.2s}

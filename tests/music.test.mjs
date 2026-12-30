@@ -15,8 +15,8 @@ test('声音循环及对应中文',()=>{
   assert.deepEqual(soundModes.map(modeLabel),['全开','仅音效','静音'])
 })
 test('模式分级与安全电平',()=>{
-  const [all,sfx,mute]=soundModes.map(busGains)
-  assert.ok(all.master<=.55&&all.music<=.45&&all.music>0&&all.sfx===1)
+  const [all,sfx,mute]=soundModes.map(mode=>busGains(mode))
+  assert.ok(all.master===.55&&Math.abs(all.music-.64)<1e-8&&all.sfx===.25)
   assert.deepEqual(sfx,{...all,music:0})
   assert.deepEqual(mute,{master:0,music:0,sfx:0})
 })

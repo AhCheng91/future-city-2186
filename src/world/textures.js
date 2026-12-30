@@ -27,10 +27,10 @@ function maps(type) {
   if(type==='glass') {
     tile(albedo,'#192938'); tile(rough,'#989898'); tile(metal,'#bcbcbc')
     for(let y=0;y<s;y+=64) {
-      const windowColor = random()<.46 ? '#ffbd72' : '#b1e2ff'
+      const windowColor = random()<.46 ? '#d0a779' : '#afcbdc'
       for(let x=0;x<s;x+=32) {
         const k= Math.floor(random()*40), a=x+2, b=y+4
-        tile(albedo,'rgb('+(44+k)+','+(84+k)+','+(111+k)+')',a,b,29,48)
+        tile(albedo,'rgb('+(51+k)+','+(76+k)+','+(94+k)+')',a,b,29,48)
         tile(albedo,'#acc4cc',x,y,32,2)
         tile(albedo,'#638098',x,y,1,64)
         tile(albedo,'#111e2a',a,b+35,29,2)
@@ -42,7 +42,7 @@ function maps(type) {
         tile(normal,'#803ada',x,y+51,32,2)
         if(random()<.52) {
           emissive.globalAlpha=.23+random()*.75
-          tile(emissive,random()<.77 ? windowColor : '#fff4cc',a+1,b,26,18+random()*15)
+          tile(emissive,random()<.77 ? windowColor : '#deceab',a+1,b,26,18+random()*15)
           tile(emissive,'#fff3dc',a+4,b+1,20,3)
           tile(emissive,'#000000',a+16,b+7,4,24)
         }
@@ -106,7 +106,7 @@ export function materials(sky) {
     glass:surface('glass',0xffffff,23), stone:surface('stone',0xbcc6cb,14),
     steel:surface('steel',0x597284,11), bank:surface('bank',0xb4c3d4,8),
     alloy:surface('steel',0xdbe3ea,6), dark:surface('steel',0x314458,7),
-    champagne:surface('steel',0xffce89,6),
+    champagne:surface('steel',0xcbab84,6),
     light,surface,
     capture(scene){
       scene.traverse(obj=>{

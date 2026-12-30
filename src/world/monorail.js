@@ -7,9 +7,9 @@ import { boxes, model } from './geometry.js'
 export function monorail(scene, path, m) {
   const rail=closedSpline(path)
   const {box,build}=boxes(scene), track=model(scene)
-  const stripe=m.light(0x65f5ff,2), lamp=m.light(0xff3e27,6)
+  const stripe=m.light(0x79bfc8,2), lamp=m.light(0xc0563a,3)
   const frame=m.surface('steel',0xcbdde6)
-  const pane=m.surface('steel',0x284358,0,{roughness:.37,emissive:0x158bad,emissiveIntensity:1})
+  const pane=m.surface('steel',0x284358,0,{roughness:.37,emissive:0x40758a,emissiveIntensity:1})
   const n=400
   const profile=[[-1.35,0],[1.35,0],[1.35,-.34],[.76,-.56],[.63,-1.12],[-.63,-1.12],[-.76,-.56],[-1.35,-.34],[-1.35,0]]
   const sections=Array.from({length:n+1},(_,i)=>{
@@ -48,7 +48,7 @@ export function monorail(scene, path, m) {
   }
   const helper=new T.Object3D(), dir={}
   return (w,t)=>{
-    stripe.color.set(0x56eaff).multiplyScalar(w.neon*1.7)
+    stripe.color.set(0x7dbeca).multiplyScalar(w.neon*1.15)
     pane.emissiveIntensity=w.neon*.8
     for(let i=0;i<consist;i++){
       const u=(distance+24*t-i*11.05)/rail.length
