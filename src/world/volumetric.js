@@ -1,22 +1,17 @@
+import {point,L} from '../pure/circuit.js'
 import * as T from 'three'
 import { mulberry32 } from '../pure/prng.js'
 
 export function volumetric(scene){
   const rand=mulberry32(217)
-  const beams=[
-    // x at water level, z, height, fan radius, slope, strength
-    [  7, 332, 51, 6.7,.64,.86], [14,332,53,3,.7,.48],
-    [ -7, 282, 69, 9,.62,.98], [ 8,273,82,4,.66,.62],
-    [ 16, 217, 99, 16,.64,.65],[-19,156,104,9,.75,.79],
-    [ 12, 82,120,12,-.49,.6],[-12,10,128,17,.71,.73],
-    [  8,-88,84,15,-.63,.76],[-7,-175,88,9,.57,.89],
-    [  9,-270,97,13,.7,.92],[-6,-368,82,11,-.66,.8],
-    [  8,-459,88,12,.7,.9],
-  ]
+  const beams=Array.from({length:44},(_,i)=>{
+    const p=point((i+.22)*L/44,(i%2?1:-1)*(6+rand()*11))
+    return [p.x,p.z,64+rand()*64,5+rand()*10,(i%4===1?-.58:.64),.64+rand()*.44]
+  })
   const u={
     time:{value:0},rain:{value:0},color1:{value:null},color2:{value:null},gain:{value:1},slope:{value:0},
   }
-  const geo=new T.PlaneGeometry(1,1)
+  const geo=new T.PlaneGeometry(1,1,1,12)
   const params=[], more=[]
   beams.forEach(([x,z,h,r,s,k],i)=>{
     params.push(x,z,h,r)
@@ -41,7 +36,8 @@ export function volumetric(scene){
         float radius=shaft.w*mix(1.,.28,uv.y);
         vec3 p=center+side*(position.x*2.)*radius;
         strength=info.y*(.65+.35*abs(dot(view,axis)))*(1.+.05*sin(time*.42+seed));
-        strength*=1.-smoothstep(285.,540.,length(cameraPosition-center));
+        float dist=length(cameraPosition-center);
+        strength*=smoothstep(9.,42.+max(0.,cameraPosition.y-12.)*1.75,dist)*(1.-smoothstep(285.,540.,dist));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`

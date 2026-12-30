@@ -4,12 +4,47 @@ import {strict as assert} from 'node:assert'
 
 assert.doesNotMatch(readFileSync('dist/index.html','utf8'),/https?:\/\//i)
 const shots='screenshots/'
-const files=readdirSync(shots).filter(f=>f.endsWith('.png')).sort()
 const report=JSON.parse(readFileSync(shots+'report.json','utf8'))
-assert.equal(files.length,12)
+const files=report.screenshots.map(s=>s.file)
+const required=['01-mobile-default-rings','02-mobile-elevated-view','03-mobile-ring-boost',
+  '04-mobile-rain-night','05-mobile-drawer','06-desktop-circuit']
+assert.deepEqual(files.slice(0,6),required.map(s=>s+'.png'))
+for(const key of ['consoleErrors','pageExceptions','logErrors','failedRequests','externalRequests'])assert.equal(report[key],0)
+if(report.controlsRun){
+  assert.equal(report.controlsRun.issues.length,0)
+  assert.equal(report.controlsRun.failure,undefined)
+}
 assert.equal(report.issues.length,0)
 assert.equal(report.failure,undefined)
-assert.deepEqual(files,report.screenshots.map(s=>s.file))
+assert.ok(report.controls?.passed>=40)
+assert.equal(report.ringCount,20)
+assert.ok(report.circuitLength>=2400&&report.circuitLength<=3000)
+assert.equal(new Set(report.distinctDistricts).size,4)
+const sizes={}
+function directory(path){
+  for(const entry of readdirSync(path,{withFileTypes:true})){
+    const name=path+'/'+entry.name
+    if(entry.isDirectory())directory(name)
+    else sizes[name]=readFileSync(name).length
+  }
+}
+directory('dist')
+const total=Object.values(sizes).reduce((a,b)=>a+b,0)
+assert.ok(total<=950000)
+console.log('dist',sizes,total,'bytes')
+const [morning,high,burst,rain,drawer,desktop]=report.screenshots
+for(const s of [morning,high,burst,rain,drawer,desktop]){
+  assert.equal(s.quality,'balanced');assert.ok(Object.values(s.effective).every(Boolean))
+}
+assert.ok(morning.ringsPassed===2&&morning.combo===2&&morning.turboCharge>0)
+assert.ok(morning.nextRingDistance>=35&&morning.nextRingDistance<=70)
+assert.ok(high.altitude>=38&&high.altitude<=46)
+assert.ok(burst.boost>=1.6&&burst.boost<=1.85&&burst.combo>=2&&burst.burstParticles>0)
+assert.ok(rain.weather==='rain'&&rain.wakeParticles>0)
+assert.ok(drawer.drawerOpen&&!morning.drawerOpen)
+assert.ok(desktop.mode==='drive')
+assert.ok(Object.values(report.controls.techniques).length===5)
+for(const change of Object.values(report.controls.techniques))assert.ok(change.mean>.1&&change.max>20)
 
 // Chromium emits non-interlaced RGB or RGBA. Undo PNG's five row filters
 // so comparisons check the actual pixels rather than compressed bytes.
@@ -49,27 +84,21 @@ function decode(file,width,height){
   return {data,channels}
 }
 
-let first
 for(const [n,file] of files.entries()){
-  assert.ok(file.startsWith(String(n+1).padStart(2,'0')+(n<7?'-mobile-':'-desktop-')))
-  const width=n<7?780:1280,height=n<7?1688:720
+  const [width,height]=file.includes('landscape')?[1688,780]:file.includes('desktop')?[1280,720]:[780,1688]
   const {data,channels}=decode(file,width,height)
-  const {drawCalls,triangles,time}=report.screenshots[n]
-  assert.ok(drawCalls>0&&drawCalls<=100&&triangles>0&&triangles<1800000)
-  assert.equal(time,0)
+  const shot=report.screenshots[n]
+  assert.deepEqual([shot.width,shot.height],[width,height])
+  assert.ok(shot.drawCalls>10&&shot.drawCalls<=150&&shot.triangles>1000&&shot.triangles<=450000)
   const pixels=width*height
-  let sum=0,squares=0,diff=0,blacks=0
-  if(n===0||n===7)first=data
+  let sum=0,squares=0,blacks=0
   for(let i=0;i<data.length;i+=channels){
     const value=(data[i]+2*data[i+1]+data[i+2])/4
     sum+=value;squares+=value*value
     if(value===0)blacks++
-    for(let k=i;k<i+3;k++)diff+=Math.abs(first[k]-data[k])
   }
-  const mean=sum/pixels,sd=Math.sqrt(squares/pixels-mean*mean),delta=diff/(3*pixels)
-  console.log(file,width+'×'+height,'亮度',mean.toFixed(1),'标准差',sd.toFixed(1),'较默认画面平均差值',delta.toFixed(2))
+  const mean=sum/pixels,sd=Math.sqrt(squares/pixels-mean*mean)
+  console.log(file,width+'×'+height,'亮度',mean.toFixed(1),'标准差',sd.toFixed(1))
   assert.ok(mean>12&&mean<241&&sd>14&&blacks<pixels*.04)
-  if(n===2||n===9)assert.ok(delta>12)
-  if(n===1||n===8)assert.ok(delta<1)
 }
-console.log('构建入口与 12 张截图校验通过')
+console.log('构建入口与',files.length,'张截图校验通过')

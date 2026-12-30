@@ -13,7 +13,7 @@
       <header>
         <div id="stats" class="glass">
           <svg viewBox="0 0 24 24"><path d="M1 13h5l4-9 4 16 4-10 2 3h3"/></svg>
-          <span><b id="fps">0</b> FPS</span><i></i>
+          <span><b id="fps">--</b> FPS</span><i></i>
           <span><b id="calls">0</b> calls</span><i></i>
           <span><b id="tris">0</b> tris</span>
         </div>
@@ -26,14 +26,39 @@
           <button data-id="dusk"><svg viewBox="0 0 24 24"><path d="M2 16h20M5 20h14M6 16a6 6 0 0 1 12 0M12 3v3M2 8l2 2m18-2-2 2"/></svg>雾霭黄昏</button>
           <button data-id="rain"><svg viewBox="0 0 24 24"><path d="M6 15a4.3 4.3 0 0 1-.5-8.6 6.4 6.4 0 0 1 12.2 1A4 4 0 0 1 19 15M9 14l-2 5m7-4-3 7m7-5-1 3"/></svg>霓虹雨夜</button>
         </nav>
+        <div id="actions" class="glass">
+          <button id="mute" aria-label="🔊 静音" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="silent" d="m16 9 6 6m0-6-6 6"/></svg>
+          </button>
+          <button id="eye" aria-label="👁 隐藏界面"><svg viewBox="0 0 24 24"><path d="M1 12Q12 -3 23 12Q12 27 1 12Z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+        </div>
       </header>
+      <section id="race" class="glass" aria-label="环城挑战">
+        <div class="progress"><span>光圈 <b id="passed">0/20</b></span><i>·</i><b id="timer">00:00.0</b><i>·</i><span>连击 <b id="combo">×0</b></span></div>
+        <div id="comboTrack"><i></i></div>
+        <div class="course">
+          <svg id="direction" viewBox="0 0 24 24"><path d="M12 2 21 21 12 17 3 21Z"/></svg>
+          <span>下一环 <b id="distance"></b> m</span>
+          <span id="score"></span>
+          <button id="restart">↻ 重开</button>
+        </div>
+      </section>
+      <canvas id="radar" class="glass" aria-label="环城雷达"></canvas>
+      <div id="tools">
+        <button class="glass" id="turbo" aria-label="⚡ 冲刺"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M14 1 3 14h8L9 23 21 9h-8z"/></svg>冲刺<i></i></button>
+        <button class="glass" id="rise" aria-label="▲ 上升"><span>▲</span>上升</button>
+        <button class="glass" id="fall" aria-label="▼ 下降"><span>▼</span>下降</button>
+      </div>
+      <section id="toast" class="glass" aria-live="polite" hidden>
+        <div><strong></strong><small></small></div><button>↻ 重开</button>
+      </section>
       <footer>
         <div id="joystick" aria-label="拖动控制方向与油门">
           <div class="pad glass"><div class="knob"></div><i></i><i></i><i></i><i></i></div>
         </div>
         <div id="orbitHint" class="glass" hidden>单指旋转 · 双指缩放</div>
         <div class="instruments">
-          <div id="speedometer"><span id="speed">000</span><small>km/h</small><div class="scale"></div></div>
+          <div id="speedometer"><div id="height"><small>ALT</small> <b id="altitude">7</b> m</div><span id="speed">000</span><small>km/h</small><div class="scale"></div></div>
           <button id="open" class="glass" aria-expanded="false" aria-controls="panel">
             <svg viewBox="0 0 24 24"><path d="M2 6h3m5 0h12M2 12h12m5 0h3M2 18h5m5 0h10"/><circle cx="7.5" cy="6" r="2.2"/><circle cx="16.5" cy="12" r="2.2"/><circle cx="9.5" cy="18" r="2.2"/></svg>
             渲染特效<svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>

@@ -1,168 +1,203 @@
 import * as T from 'three'
 import { mulberry32 } from '../pure/prng.js'
+import { L,point,waterWidth } from '../pure/circuit.js'
 import { boxes, model } from './geometry.js'
 import { canvas, texture } from './textures.js'
+import { strip } from './strips.js'
 
-function sign(scene,label, color,x,y,z,w,h,rotation,vertical=true) {
-  const ctx=canvas(vertical?180:660,vertical?768:172), W=ctx.canvas.width,H=ctx.canvas.height
-  ctx.fillStyle='#031226dc'
-  ctx.fillRect(0,0,W,H)
-  ctx.textAlign='center'; ctx.textBaseline='middle'
-  ctx.shadowColor=color; ctx.shadowBlur=18; ctx.fillStyle=color
-  ctx.strokeStyle=color; ctx.lineWidth=4
-  ctx.strokeRect(7,7,W-14,H-14)
-  if(vertical){
-    ctx.font='900 125px sans-serif'
-    Array.from(label).forEach((letter,i)=>ctx.fillText(letter,W/2,90+570*(i+.5)/label.length))
-    ctx.font='bold 44px sans-serif'
-    ctx.fillText('2186',W/2,710)
-    for(let i=0;i<7;i++) ctx.fillRect(28+i*19,48,10,24)
-  }else{
-    ctx.font='italic 900 144px sans-serif'
-    ctx.fillText(label,W/2,H*.53)
-    for(const side of [-1,1]) for(let i=0;i<3;i++) ctx.fillRect(W/2+side*(215+i*28),42,15,84)
+function marquees(scene){
+  const words=['新港','霓虹湾','星际','云端','星航','光速','长风','不夜城']
+  const colors=['#38efff','#ff3598','#ffba56','#46ffcf']
+  const ctx=canvas(1024,512),geo=new T.PlaneGeometry(1,1)
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  words.forEach((word,i)=>{
+    ctx.save();ctx.translate(i*128,0)
+    ctx.fillStyle='#061126';ctx.fillRect(0,0,128,512)
+    ctx.lineWidth=4;ctx.shadowBlur=11
+    ctx.fillStyle=ctx.strokeStyle=ctx.shadowColor=colors[i%4]
+    ctx.strokeRect(7,7,114,498)
+    for(let j=0;j<6;j++)ctx.fillRect(24+j*14,35,9,21)
+    ctx.font='900 88px sans-serif'
+    Array.from(word).forEach((ch,j)=>ctx.fillText(ch,64,68+350*(j+.5)/word.length))
+    ctx.font='italic 900 34px sans-serif';ctx.fillText('2186',64,458)
+    ctx.restore()
+  })
+  ctx.fillStyle='#07123630'
+  for(let y=0;y<512;y+=4)ctx.fillRect(0,y,1024,1)
+  const mat=new T.MeshBasicMaterial({map:texture(ctx),side:T.DoubleSide})
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vMapUv.x=(.008+.984*uv.x+mod(float(gl_InstanceID),8.))/8.;`)
   }
-  ctx.shadowBlur=0; ctx.fillStyle='#070d292f'
-  for(let i=0;i<H;i+=4) ctx.fillRect(0,i,W,1)
-  const mat=new T.MeshBasicMaterial({map:texture(ctx),transparent:true,depthWrite:false,side:T.DoubleSide})
-  mat.forceSinglePass=true
-  const panel=new T.Mesh(new T.PlaneGeometry(w,h),mat)
-  panel.rotation.y=rotation; panel.position.set(x,y,z)
-  scene.add(panel)
+  const panels=new T.InstancedMesh(geo,mat,76),o=new T.Object3D()
+  for(let i=0;i<panels.count;i++){
+    const s=i<36?36+i*18.2:716+(i-36)*50
+    const side=i%2?1:-1,p=point(s,side*(waterWidth(s)+8))
+    o.position.set(p.x,17+i%5*4,p.z)
+    o.rotation.y=p.yaw-side*.76
+    o.scale.set(4.6+i%4*.74,19+i%4*3,1);o.updateMatrix()
+    panels.setMatrixAt(i,o.matrix)
+  }
+  scene.add(panels)
   return mat
 }
 
-export function buildCity(scene, layout, m) {
-  const {box,build}=boxes(scene), round=model(scene), rand=mulberry32(342)
-  const aqua=m.light(0x26ebff), gold=m.light(0xffaf54), red=m.light(0xff2043), pink=m.light(0xff2495)
-  const signs=[]
-  function disc(material,x,y,z,top,bottom,height) {
-    round.add(material,new T.CylinderGeometry(top,bottom,height,64).translate(x,y,z))
+export function buildCity(scene,layout,m){
+  const {box,build}=boxes(scene),round=model(scene),rand=mulberry32(342)
+  const aqua=m.light(0x26ebff),gold=m.light(0xffaf54),red=m.light(0xff2043),pink=m.light(0xff2495)
+  const signs=marquees(scene)
+  // Local X to the right, local Z back along the circuit.
+  function local(p){
+    return (mat,x,y,z,w,h,d,rz=0,tint=0xffffff,ry=0)=>
+      box(mat,p.x+p.nx*x-p.tx*z,y,p.z+p.nz*x-p.tz*z,w,h,d,rz,p.yaw+ry,0,tint)
   }
-  function ring(material,x,y,z,r,tube) {
-    round.add(material,new T.TorusGeometry(r,tube,6,72).rotateX(Math.PI/2).translate(x,y,z))
-  }
-  for (const {x,z,w,d,h,type,side:s,row} of layout.buildings) {
-    const accent = rand()<.55 ? aqua : rand()<.65 ? gold : pink
-    const edge=x-s*w/2, front=z+d/2
+  for(const p of layout.buildings){
+    const {w,d,h,type,side:s,row}=p,b=local(p)
+    const accent=rand()<.5?aqua:rand()<.65?gold:pink
+    const edge=-s*w/2, offset=(rand()-.5)*w*.5
     const tint=new T.Color().setHSL(.54+rand()*.07,.11+rand()*.2,.58+rand()*.39)
-    box(m[type],x,h/2,z,w,h,d,0,0,0,tint)
-    if(type!=='glass') {
-      const glassWidth=w*(.38+rand()*.42)
-      box(m.glass,x,h*.53,z,glassWidth,h*.9,d+.28)
-      box(m.glass,edge,h*.52,z,.35,h*.87,d*.65)
+    b(m[type],0,h/2,0,w,h,d,0,tint)
+    if(type!=='glass'){
+      b(m.glass,0,h*.53,0,w*(.38+rand()*.42),h*.9,d+.28)
+      b(m.glass,edge,h*.52,0,.35,h*.87,d*.65)
     }
-    // Staggered elevator cores and wraparound mechanical floors.
-    const offset=(rand()-.5)*w*.5
-    box(rand()<.5?m.steel:m.alloy,x+offset,h*.51,z,w*.11,h*1.02,d+1.35)
-    box(m.dark,x,h-.35,z,w+.8,1.3,d+.8)
-    box(m.steel,x,h+1,z,w*.74,2,d*.68)
-    const gap=rand()<.5?12:22
-    for(let y=5;y<h-3;y+=gap){
-      box(m.steel,x,y,z,w+.62,1,d+.62)
-      if(rand()<.45) box(accent,x,y+.57,z,w+.43,.14,d+.43)
+    b(rand()<.5?m.steel:m.alloy,offset,h*.51,0,w*.11,h*1.02,d+1.35)
+    b(m.dark,0,h-.35,0,w+.8,1.3,d+.8)
+    b(m.steel,0,h+1,0,w*.74,2,d*.68)
+    const gap=row?42:rand()<.5?14:23
+    for(let y=6;y<h-3;y+=gap){
+      b(m.steel,0,y,0,w+.62,1,d+.62)
+      if(rand()<.48)b(accent,0,y+.57,0,w+.43,.17,d+.43)
     }
-    if(rand()<.65) {
-      const ht=rand()*13+2
-      box(m.steel,x+offset,h+ht*.5,z,2,ht,2)
-      box(m.alloy,x+offset,h+ht,z,.34,ht,.34)
-      box(red,x+offset,h+ht*1.5,z,.66,.68,.66)
+    if(rand()<.52){
+      const ht=rand()*14+3
+      b(m.steel,offset,h+ht*.5,0,1.4,ht,1.4)
+      b(red,offset,h+ht,0,.74,.68,.74)
     }
-    if(row===0){
-      for(const sign of [-1,1]){
-        box(m.steel,edge,h*.51,z+sign*(d/2-1),1.2,h*1.02,1.6)
-        box(accent,edge-s*.67,h*.63,z+sign*(d/2-1),.18,h*.54,.26)
+    if(!row){
+      for(const k of [-1,1]){
+        b(m.steel,edge,h*.51,k*(d/2-1),1.2,h*1.02,1.6)
+        b(accent,edge-s*.67,h*.63,k*(d/2-1),.21,h*.54,.32)
       }
-      box(accent,x+offset,h*.56,front+.71,.34,h*.8,.22)
-      box(m.stone,edge,4,z,4,8,d*.93)
-      box(m.glass,edge-s*2,4,z,.34,6,d*.87)
-      box(m.dark,edge-s,8,z,5,1,d)
-      box(accent,edge-s*3.5,7.85,z,.2,.33,d*.94)
-      for(let i=0;i<5;i++) box(m.alloy,edge-s*2.45,4,z+(i-2)*d*.2,.66,8,.52)
+      b(accent,offset,h*.56,d/2+.71,.34,h*.8,.22)
+      b(m.stone,edge,4,0,2,8,d*.93)
+      b(m.glass,edge-s,4,0,.34,6,d*.87)
+      b(m.dark,edge,8,0,3,1,d)
+      b(accent,edge-s*1.5,7.85,0,.2,.33,d*.94)
     }
   }
-  for(const s of [-1,1]) {
-    box(m.bank,s*82,-.4,0,126,3,1060)
-    box(m.steel,s*19.1,.56,0,.48,1.12,1060)
-    for(let i=-26;i<=26;i++){
-      const z=i*20
-      box(m.dark,s*20,1.48,z,2,.75,19.7)
-      box(aqua,s*18.95,1.35,z,.14,.18,19.2)
-      box(m.alloy,s*19.5,2.65,z,.14,.16,20)
-      for(let k=-9;k<10;k+=3) box(m.steel,s*19.6,2,z+k,.2,1.45,.22)
-      box(m.steel,s*22,4,z,.24,6,.26)
-      box(m.alloy,s*21.36,6.9,z,1.65,.35,.34,.18*s)
-      box(gold,s*21.4,6.65,z,1.6,.16,.37,.18*s)
-      box(gold,s*18.91,1,z+8,.16,.6,.36)
+  const disc=(mat,p,y,a,b,h)=>round.add(mat,new T.CylinderGeometry(a,b,h,36).translate(p.x,y,p.z))
+  const hoop=(mat,p,y,r,w)=>round.add(mat,new T.TorusGeometry(r,w,5,48).rotateX(Math.PI/2).translate(p.x,y,p.z))
+  // Fill the island between the inner banks for the aerial camera.
+  box(m.bank,210,-.1,0,94,2.4,704)
+  for(const z of [-350,350])disc(m.bank,{x:210,z},-.1,47,47,2.4)
+  for(const side of [-1,1]){
+    round.add(m.bank,strip((w,j)=>[side*(j===(side>0?1:0)?164:w),1.1]))
+    round.add(m.steel,strip((w,j)=>[side*w,(side>0?j:1-j)*1.34-.2]))
+    round.add(aqua,strip((w,j)=>[side*(w-.04),(side>0?j:1-j)*.17+.92]))
+    for(let i=0;i<136;i++){
+      const s=i*L/136,w=waterWidth(s),a=point(s,side*(w+.45)),b=local(a)
+      const q=point(s+L/136,side*(waterWidth(s+L/136)+.45))
+      const len=Math.hypot(a.x-q.x,a.z-q.z)
+      const line=(mat,y,width,h)=>box(mat,(a.x+q.x)*.5,y,(a.z+q.z)*.5,width,h,len+.04,0,Math.atan2(a.x-q.x,a.z-q.z))
+      line(m.dark,1.35,1,.58);line(m.alloy,2.4,.13,.17)
+      for(let j=0;j<4;j++)box(m.steel,a.x+(q.x-a.x)*j/4,2,a.z+(q.z-a.z)*j/4,.17,.94,.21)
+      b(m.steel,side*1.7,4,0,.23,6,.25)
+      b(m.alloy,side*1.05,6.9,0,1.65,.35,.34,.18*side)
+      b(gold,side*1.05,6.66,0,1.6,.16,.37,.18*side)
+      b(gold,0,1.73,0,.75,.19,.55)
     }
   }
-
-  const b=layout.bridge, H=b.towerHeight, Z=b.z
-  for(const s of [-1,1]){
-    const X=s*b.x
-    box(m.glass,X,H/2,Z,b.width,H,42)
-    box(m.dark,X+s*5,H*.51,Z,15,H*1.02,46)
-    box(m.glass,X-s*7,H*.51,Z,8,H,46)
-    for(let i=0;i<4;i++) {
-      const x=X+s*(i*8-14), height=H+6-i*4
-      box(m.alloy,x,height/2,Z,2.8,height,48)
-      box(i%2?gold:aqua,x,height/2,Z+24.15,.58,height,.25)
+  for(const [i,bridge] of layout.bridges.entries()){
+    const {s,base,h,d,towerHeight:H}=bridge,b=local(point(s))
+    const neon=[gold,pink,aqua][i]
+    for(const side of [-1,1]){
+      const x=side*47
+      b(m.glass,x,H/2,0,27,H,d+17)
+      b(m.dark,x+side*4,H*.51,0,11,H*1.02,d+20)
+      for(let j=0;j<4;j++){
+        const X=x+side*(j*7-10),height=H+6-j*3
+        b(m.alloy,X,height/2,0,1.9,height,d+21)
+        b(j%2?aqua:neon,X,height/2,(d+21.4)*.5,.51,height,.37)
+      }
+      for(let y=8;y<H;y+=16){
+        b(m.dark,x,y,0,28,1.6,d+21)
+        b(neon,x,y-.93,0,28,.32,d+21)
+      }
+      b(m.alloy,x,H+8,0,1.8,28,1.8);b(red,x,H+22,0,1.1,1.1,1.1)
+      b(m.steel,side*30,base/2,0,4,base,d+.8)
+      b(neon,side*30,base/2,d/2+.55,.46,base,.33)
     }
-    for(let y=8;y<H;y+=16){
-      box(m.dark,X,y,Z,35,1.6,47.5)
-      box(gold,X,y-.93,Z,35,.32,47.6)
+    function deck(y,thickness){
+      b(m.glass,0,y,0,76,thickness,d)
+      for(const k of [-1,1]){
+        b(m.steel,0,y+k*(thickness/2-.35),0,76,.7,d+1.5)
+        b(neon,0,y+k*(thickness/2-.25),0,76,.33,d+1.8)
+      }
+      for(let j=-8;j<=8;j++)b(m.champagne,j*4,y,0,.48,thickness,d+.15,(j%2?1:-1)*.48)
     }
-    for(let i=0;i<3;i++){
-      const x=X-s*(16.6+i*1.45)
-      box(m.steel,x,60,Z,1.3,120-i*8,19)
-      box(gold,x,60,Z+9.7,.53,120-i*8,.36)
+    deck(base+h/2,h)
+    if(!i){
+      deck(92,11)
+      for(const k of [-1,1])b(m.champagne,k*27,78,0,3,34,12,k*.67)
+      const ctx=canvas(512,128)
+      ctx.fillStyle='#092540';ctx.fillRect(0,0,512,128)
+      ctx.font='italic 900 122px sans-serif';ctx.textAlign='center';ctx.fillStyle='#ffca63';ctx.fillText('2186',256,110)
+      const panel=new T.Mesh(new T.PlaneGeometry(28,8),new T.MeshBasicMaterial({map:texture(ctx),color:new T.Color(3,3,3)}))
+      const p=point(s-9.5)
+      panel.position.set(p.x,92,p.z);panel.rotation.y=p.yaw;scene.add(panel)
     }
-    box(m.alloy,X,H+8,Z,1.8,28,1.8)
-    box(red,X,H+22,Z,1.1,1.1,1.1)
-    box(m.champagne,X-s*22,77,Z,3,34,13,s*.68)
-    box(m.dark,X-s*22,108,Z,2,39,10,-s*.59)
   }
-  box(m.glass,0,b.height,Z,80,8,15)
-  for(const s of [-1,1]) {
-    box(m.steel,0,b.height+s*4.7,Z,80,2,19)
-    box(gold,0,b.height+s*4.76,Z+9.6,80,.63,.46)
-    box(aqua,0,b.height+s*5.9,Z,76,.32,16)
-  }
-  for(let i=-7;i<=7;i++) box(m.champagne,i*4.5,b.height,Z,.6,9,16,(i%2?1:-1)*.5)
-  signs.push(sign(scene,'2186','#ffca68',0,b.height,Z+10.2,27,7.1,0,false))
   for(const p of layout.platforms){
-    const {x,y,z,radius:r}=p
-    disc(m.dark,x,y,z,r,r*.62,3)
-    disc(m.alloy,x,y+1.5,z,r,r,.6)
-    disc(m.steel,x,y-2,z,r*.54,r*.33,2.5)
-    ring(aqua,x,y+1.1,z,r,.28)
-    ring(gold,x,y-1.55,z,r*.62,.26)
-    ring(aqua,x,y-3.25,z,r*.34,.23)
-    for(let i=0;i<12;i++) box(gold,x+Math.cos(i*.524)*r,y+2,z+Math.sin(i*.524)*r,.48,1,.48)
+    const {y,radius:r}=p
+    disc(m.dark,p,y,r,r*.62,3);disc(m.alloy,p,y+1.5,r,r,.6)
+    hoop(aqua,p,y+1.1,r,.28);hoop(gold,p,y-1.55,r*.62,.26)
+    for(let i=0;i<12;i++)box(gold,p.x+Math.cos(i*.524)*r,y+2,p.z+Math.sin(i*.524)*r,.48,1,.48)
   }
-  const {x,z,height:h}=layout.spire
-  disc(m.steel,x,h*.42,z,6,19,h*.84)
-  disc(m.alloy,x,h*.85,z,1,7,h*.3)
-  disc(m.glass,x,h*.73,z,24,14,14)
-  ring(aqua,x,h*.73+7,z,24,.95)
-  ring(gold,x,h*.73-7,z,15,.72)
-  const beacon=new T.Mesh(new T.BoxGeometry(11,1.5,1.5),red)
-  beacon.position.set(x,h,z);scene.add(beacon)
-  ring(red,x,h,z,2,1)
-  signs.push(sign(scene,'新港','#39f2ff',-26,21,260,5.4,23,.47))
-  signs.push(sign(scene,'霓虹湾','#ff389d',27,27,219,6.3,27,-.62))
-  signs.push(sign(scene,'云港','#ffad50',-27,26,-89,6,26,.51))
-  signs.push(sign(scene,'星际','#30fffd',26,20,-224,5,22,-.52))
-  build(); round.finish()
+  const p=layout.spire,h=p.height
+  disc(m.steel,p,h*.42,6,19,h*.84);disc(m.alloy,p,h*.85,1,7,h*.3)
+  disc(m.glass,p,h*.73,24,14,14)
+  hoop(aqua,p,h*.73+7,24,.95);hoop(gold,p,h*.73-7,15,.72);hoop(red,p,h,2,1)
+  for(let i=0;i<6;i++)hoop(i%2?gold:aqua,p,28+i*27,19-i*1.4,.58)
+  for(let j=0;j<9;j++){
+    const a=j*Math.PI*2/9
+    const x=p.x+Math.cos(a)*17,z=p.z+Math.sin(a)*17
+    box(m.champagne,x,65,z,2.5,128,2.5,0,-a)
+    box(aqua,x+Math.cos(a)*1.35,65,z+Math.sin(a)*1.35,.56,125,.56,0,-a)
+  }
+  disc(m.dark,p,69,29,19,9);disc(m.glass,p,76,29,29,6)
+  hoop(gold,p,72,29,.73);hoop(aqua,p,79,29,.9)
+  for(const s of [1555,1665,1775]){
+    const q=point(s)
+    for(const [mat,r,w] of [[m.alloy,33,1.85],[pink,31,.46],[gold,35,.54]]){
+      round.add(mat,new T.TorusGeometry(r,w,6,56,Math.PI).rotateY(q.yaw).translate(q.x,1.1,q.z))
+    }
+    for(const side of [-1,1]){
+      const lamp=point(s+24,side*31)
+      disc(m.steel,lamp,16,1,3.5,32);disc(m.glass,lamp,33,3,2,4)
+      hoop(gold,lamp,35,3,.48);hoop(aqua,lamp,31,2.8,.4)
+      for(let j=0;j<6;j++){
+        const jet=point(s+j*5,side*25),ht=4+7*Math.sin(j*.56)
+        disc(aqua,jet,ht/2,.08,.31,ht)
+      }
+    }
+  }
+  for(const s of [2130,2310,2490,2630]){
+    const b=local(point(s))
+    b(m.steel,28,31,0,1.75,62,3);b(gold,27,33,0,.36,59,2)
+    b(m.alloy,27,17,0,6,1.4,62)
+    for(const k of [-1,1])for(let i=0;i<4;i++){
+      const dz=k*(12+i*6),dy=26+i*4,o=point(s,27)
+      box(aqua,o.x-o.tx*dz/2,18+dy/2,o.z-o.tz*dz/2,.18,Math.hypot(dz,dy),.2,0,o.yaw,-Math.atan2(dz,dy))
+    }
+  }
+  build();round.finish()
   return (w,t)=>{
     aqua.color.set(0x31dfff).multiplyScalar(w.neon*1.18)
     pink.color.set(0xff1784).multiplyScalar(w.neon*1.4)
     gold.color.set(0xffac47).multiplyScalar(w.neon*1.65)
     red.color.set(0xff2030).multiplyScalar(2+Math.sin(4*t)*1.4)
-    beacon.rotation.y=2*t
-    for(let i=0;i<signs.length;i++) {
-      signs[i].color.setScalar((2+w.neon)*(.95+.05*Math.sin(t*2+i)))
-      signs[i].opacity=.89+.08*Math.sin(t*1.4+i)
-    }
+    signs.color.setScalar((2+w.neon)*(.95+.05*Math.sin(t*2)))
   }
 }

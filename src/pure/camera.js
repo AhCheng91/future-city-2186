@@ -1,6 +1,6 @@
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 export const damp = (from, to, rate, dt) => to + (from-to) * Math.exp(-rate*dt)
-export const chaseFov = speed => 58 + 16 * clamp(speed/70, 0, 1)
+export const chaseFov = (speed,boost=0,turbo=0) => clamp(58+20*clamp(speed/120,0,1)+8*clamp(boost,0,1)+12*clamp(turbo,0,1),56,100)
 export const bank = steer => clamp(steer, -1, 1) * 0.32
 export const zoom = r => clamp(r, 5, 110)
 export const pitch = phi => clamp(phi, 0.14, Math.PI/2 + 0.56)

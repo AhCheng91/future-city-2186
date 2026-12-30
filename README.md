@@ -1,73 +1,98 @@
-# 2186 未来城市 · 自由兜风
+# 2186 未来城市 · 自由兜风 v2.0
 
-沿着新港运河穿过双塔，切换晴晨、雾霭黄昏和霓虹雨夜，观察五种图形技术如何改变同一场景。默认进入驾驶模式，车辆在低空悬停，初始画质为均衡，五项效果全部开启。
+在 2719.468914507713 米的闭合运河上驾驶悬浮飞车。起步时车停在中央霓虹运河，离水面 6.5 米。上推摇杆起飞，松手保持巡航，沿途穿过 20 个充能光圈。默认采用晴晨、均衡画质和五项全开。
 
-[手机晴晨](screenshots/01-mobile-default.png) · [雾霭黄昏](screenshots/04-mobile-weather-dusk.png) · [霓虹雨夜](screenshots/05-mobile-weather-rain-night.png) · [车头近景](screenshots/07-mobile-orbit-closeup.png) · [桌面全景](screenshots/08-desktop-default.png)
-
-## 运行
-
-项目使用 Node 22、Three.js 0.188.0 和 Vite 8.4.6。依赖已就位。浏览器需要 WebGL 2、深度纹理和可渲染的半浮点颜色缓冲。
-
-| 命令 | 用途 |
-| --- | --- |
-| `npm run dev` | 启动本地开发服务 |
-| `npm run build` | 打包到 `dist/`，资源路径均为相对路径 |
-| `npm run preview` | 预览已构建的成品 |
-| `npm test` | 运行不依赖浏览器的逻辑和静态审计测试 |
-| `npm run capture` | 从已有的 `dist/` 拍摄 12 张图片并写出报告 |
-| `node scripts/capture.mjs --controls` | 在 Chromium 中检查控件、输入、画质、单项像素变化 |
-| `bash verify.sh` | 测试、重建、检查外链、核对已有截图及报告 |
-
-发布时将整个 `dist/` 作为静态站点目录，保留 `assets/`。在手机上用支持 WebGL 2 的浏览器打开站点。电脑和手机位于同一可信局域网时，可用 `npm run preview -- --host 0.0.0.0` 在电脑端预览，用手机访问该电脑的局域网地址和预览端口。无需加载远程图片、模型、音频或字体。
+[晴晨追尾](screenshots/01-mobile-default-rings.png) · [高空廊道](screenshots/02-mobile-elevated-view.png) · [穿环瞬间](screenshots/03-mobile-ring-boost.png) · [雨夜倒影](screenshots/04-mobile-rain-night.png) · [渲染检视](screenshots/05-mobile-drawer.png) · [桌面峡谷](screenshots/06-desktop-circuit.png) · [无界面黄昏](screenshots/07-mobile-hud-hidden.png) · [手动冲刺](screenshots/08-mobile-turbo.png) · [横屏](screenshots/09-mobile-landscape.png)
 
 ## 操作
 
-- 驾驶时上推左下摇杆加速，下拉刹车，左右改变航向。松手后保持巡航，横向逐渐回正。键盘使用 W / A / S / D 或方向键。速度表以千米每小时显示。最高速度为 70 米每秒。
-- 漫游时车辆原地悬浮。单指或鼠标拖动旋转，双指捏合或滚轮缩放，距离范围为 5–110 米。视角切换带缓动。
-- 右下角打开「渲染特效」，可单独拨动五个开关或全部启闭。点背景、关闭按钮或按 Esc 收起。切换画质会保留用户选择，离开流畅档自动恢复先前的反射设置。
-- 顶部实时指标按整帧计数，包含镜像、场景、景深、辉光和合成。每帧开始前重置 `renderer.info`。冻结截图的帧率不能用于性能评估。
+| 操作 | 手机与鼠标 | 键盘 |
+| --- | --- | --- |
+| 前进、刹车 | 在屏幕左侧 58% 和下方 55% 的交集按下，向上推或向下拉 | W / S 或 ↑ / ↓ |
+| 横移、侧倾 | 左右推摇杆，松手回位 | A / D 或 ← / → |
+| 上升 | 按住 ▲ 上升 | 空格 / E |
+| 下降 | 按住 ▼ 下降 | 左右 Shift / Q |
+| 涡轮 | 点 ⚡ 冲刺 | F / B |
+| 漫游 | 顶部切换，拖动旋转，双指捏合或鼠标滚轮缩放 | 视距 5–110 米 |
+| 声音与壁纸 | 点扬声器切换静音。点眼睛隐藏界面，轻触恢复 | 首次按键也可解锁音频 |
+| 重开 | 光圈条或完成提示中的 ↻ 重开 | 保留本地纪录 |
+| 特效 | 右下「渲染特效」逐个切换、全部开关或改画质 | Esc 收起 |
 
-| 画质 | DPR 上限 | 镜像宽高系数 | 景深宽高系数 | 圆盘采样 | MSAA 请求 | 雨线 |
+左手控制摇杆时，右手可以同时升降。车头自动沿弯道转向，松开油门后仍可调节高度。飞行高度为 1.8–55 米，最大爬升和下降速度为 12 米/秒。速度表显示千米/小时，ALT 显示米。低于 4.5 米且速度超过 6 米/秒时，车后会出现发光水花。
+
+右上雷达的白色箭头是飞车，金色脉冲点是下一环。信息条中的箭头同时指示横向和高度差，距离沿赛道测量。建议先用约 80 千米/小时巡航练习，在连续变高度时提前刹车。
+
+## 环线与玩法
+
+两段 700 米直道和两个半径 210 米的半圆相切。中心线按弧长解析采样，长度为 1400 + 420π 米。s 从起点向前增加，lateral 正值指向内侧，即驾驶员右手边。水面 y = 0，水带宽 38 米，港池最宽 58 米。水岸、交通、单轨、建筑、光圈、碰撞和雷达共用这一套坐标。累计路程连续，跨零点仅对采样弧长取模。
+
+| 区域 | 弧长范围（米，约） | 占比 | 观景与光圈 |
+| --- | ---: | ---: | --- |
+| 中央霓虹运河 neon | 0–679.87 | 25% | 玻璃幕墙、中文霓虹牌，1–5 环 |
+| 天桥峡谷 canyon | 679.87–1359.73 | 25% | 双塔、净空 18 / 22 / 26 米的三座廊桥，6–9 环 |
+| 港湾环形广场 plaza | 1359.73–2039.60 | 25% | 港池、拱门、浮台与灯塔，10–14 环 |
+| 高塔高架廊道 viaduct | 2039.60–2719.47 | 25% | 308 米观星塔、盘升单轨和斜拉索，15–20 环 |
+
+- 6 个贴水环高 4–5 米，3 个桥下环高 6–8 米，6 个中空环高 16–31 米，5 个高空环高 38–49 米。视觉半径 7 米，判定半径 8.2 米。跨越环面时对横偏和高度插值，同一圈每环只能计分一次。
+- 命中获得 100 × 当前连击数，续连时间 12 秒。错过会中断连击。命中还可充能 25 点并瞬间提速 16 米/秒，推力持续 2 秒。巡航上限 70 米/秒，穿环上限 112 米/秒。
+- 涡轮最多储存 100 点，消耗 50 点获得 22 米/秒冲量和 2 秒推力。涡轮最高 120 米/秒，两种加速分别计时，取更强的持续推力。视场和尾焰随之变化。
+- 经过第 20 环所在平面即完成一圈。下一圈重新点亮全部光圈，连击、计时和本圈命中数清零，积分持续累计。完成时更新本地最佳圈速、累计最高分与总圈数，保存于 `city2186.records.v1`。浏览器拒绝存储时仍能在本次会话内游玩。
+- 碰撞按弧长分桶。单个物理步再按移动距离细分，用水平圆和竖直区间检查旋转盒，消除入射法向速度，沿墙滑移。正撞桥面或桥墩时短暂引导飞车滑向空隙。2.6 米以下无法钻入堤岸，横向走廊上限为 ±46 米。
+
+## 运行与验收
+
+使用现有 Node 22、Three.js 0.188.0 和 Vite 8.4.6。浏览器需支持 WebGL 2、深度纹理、半浮点颜色缓冲。发布时复制整个 `dist/` 目录，通过静态服务器打开。Vite 使用相对路径，运行时不加载外部媒体、字体或脚本。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run dev` | 本地开发 |
+| `npm test` | Node 逻辑和静态审计 |
+| `npm run build` | 生产构建 |
+| `npm run preview` | 预览产物 |
+| `node scripts/capture.mjs` | 从 dist 拍摄 9 张图，随后执行控制检查并写入报告 |
+| `node scripts/capture.mjs --controls` | 单独复测鼠标、多点输入、键盘、音频、持久化、布局和开关像素变化 |
+| `bash verify.sh` | 单测、重建、体积与外链审计、现有报告和 PNG 解码验收 |
+
+截图使用独立回环服务、Chromium 调试端口和 SwiftShader。临时配置写入 /tmp 并在退出时回收。报告在 [screenshots/report.json](screenshots/report.json)，旧版截图归档在 `screenshots/v1/`。手机截图为 780×1688，横屏为 1688×780，桌面为 1280×720。整帧计数包含镜像、主场景和合成。暂停且尚未采样时显示 `-- FPS`。软件渲染的耗时不能用于推断骁龙 8 Gen 2 / Adreno 740 真机帧率、温升与续航。
+
+## 图形与声音
+
+| 画质 | DPR 上限 | 反射宽高系数 | 景深宽高系数 | 景深采样 | MSAA 请求 | 雨线 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 流畅 | 1.0 | 关闭 | 0.35 | 6 | 0 | 800 |
 | 均衡 | 1.5 | 0.5 | 0.5 | 12 | 2 | 1500 |
 | 极致 | 2.0 | 0.8 | 0.8 | 20 | 4 | 2400 |
 
-DPR 取设备像素比和档位上限的较小值。离屏目标按实际画布像素计算。MSAA 的可用样本数取决于驱动。真机持续帧率还会受温度、浏览器和屏幕分辨率影响。
+- `src/pure/` 只做数值与状态更新。默认种子 2186 生成 479 栋常规建筑、5 条飞行车道、40 辆飞车，一列 6 节单轨列车独立沿闭合弧长曲线行驶。所有运动基于模拟时钟。
+- `src/world/` 按材质合批建筑、地标、灯杆和交通。Canvas 生成材质与文字，GLSL 绘制天空、波纹、雨线与光圈。20 个环体共用一个实例批次。穿环粒子池为 180 粒，水花池为 168 粒。雨夜光圈和车辆参与水面反射。
+- 体积光使用透视衰减的渐变光束和微尘。PBR 采用粗糙度、金属度、法线和发光贴图与三套 PMREM 环境，关闭后切换到漫反射。晴晨、雾霭黄昏和霓虹雨夜可实时切换。
+- `src/fx/` 用跨水面镜像相机绘制平面反射，按投影 UV 混合波纹、菲涅尔和雨滴涟漪。流畅档禁用镜像，切回时恢复用户设置。大气透视结合指数雾和高度雾。电影景深取样 HDR 颜色和深度，以车距对焦。最后统一做辉光、暗角、ACES 和 sRGB 编码。无实时阴影。
+- `src/audio/soundscape.js` 在首次手势后创建 Web Audio 图。推进器、风声、雨夜噪声、城市和弦垫、穿环琶音、冲刺扫频、升降喷口、碰撞闷响均由振荡器、滤波器和程序噪声合成。雨声用 0.8 秒交叉淡入淡出，静音用 0.12 秒斜坡，总线增益 0.55 后接动态压缩器。静音偏好单独保存在本地。
+- `src/app.js` 编排物理、追尾与漫游相机、音频和渲染。每帧仅重置一次渲染计数。`src/controls/`、`src/ui/`、`src/styles.css` 处理独立指针、安全区、抽屉、提示和约 11 Hz 的小地图。
 
-## 实现
+## 调试接口
 
-- `src/app.js` 编排输入、天气插值、动画和各渲染通道。`src/main.js` 挂载调试入口。
-- `src/pure/` 提供种子随机数、布局、环线弧长采样、车距约束、相机、画质和特效状态。默认 208 栋普通建筑、5 条飞行车道、40 辆飞车和 5 节列车。运河宽 38 米，长 1060 米，尽头用一段薄雾掩盖循环接缝。
-- `src/world/` 构造场景。Canvas 生成漫反射、粗糙度、金属度、法线、发光与文字贴图。实例变换决定立面 UV 密度。三个程序化天空预烘焙 PMREM，过渡时按粗糙度采样并混合。关闭 PBR 会切换到漫反射材质并清空环境。
-- 光柱用 13 道面向相机的渐变光束和微尘近似，带条纹、抖动和透视衰减。大气透视结合指数平方雾、按高度衰减的低空雾和天际线雾带。
-- `src/fx/` 镜像相机在水下绘制一遍场景，隐藏水面与雨丝。水面按齐次投影取样，混合菲涅尔反射、波浪、泡沫与雨纹。关闭时跳过镜像绘制。
-- 主场景写入半浮点 HDR 和深度纹理。按车距计算弥散圈，以黄金角圆盘采样虚化，速度升高时减小光圈。最终合成统一执行辉光、暗角、ACES Filmic 与 sRGB 编码。景深关闭时直接跳过虚化通道。无实时阴影贴图。
-- `src/controls/` 处理驾驶、摇杆、轨道镜头。`src/ui/` 和 `src/styles.css` 负责中文控件和安全区适配。
-- `tests/` 覆盖纯逻辑和静态约束。`scripts/` 只使用 Node 内置模块，截图流程启动独立的本地服务、随机调试端口和项目内临时 Chromium 配置目录，完成时自动回收。
-
-## 同帧对比
-
-在预览页面路径末尾附加 `?capture=1`，进入固定时钟模式。此时预设切换立即完成，默认暂停。浏览器控制台可执行以下示例。
+在页面地址后加 `?capture=1`。模拟时钟从零开始，默认暂停，切换状态无入场动画，音频仍需手势。下面的示例可在控制台重放一次真实穿环。
 
 ```js
-const city = window.__city
-await city.whenReady()
-city.pause(true)
-city.setMode('drive')
-city.setWeather('morning')
-city.setQuality('balanced')
-city.setCameraPose('hero')
-city.setAllTechniques(true)
-await city.renderOnce()
-city.setTechnique('planarReflection', false)
-await city.renderOnce()
+const c = window.__city
+await c.whenReady()
+c.pause(true)
+c.restart()
+c.teleport({s: 72, lateral: 0, alt: 4, speed: 30})
+c.advance(0.3)
+await c.renderOnce()
+c.state()
 ```
 
-`state()` 返回快照，`toggles` 是原始选择，`effective` 含画质约束。技术标识为 `volumetric`、`pbr`、`planarReflection`、`atmosphere`、`dof`。天气可选 `morning`、`dusk`、`rain`。档位可选 `low`、`balanced`、`ultra`。
+- `advance(seconds)` 以 1/60 秒步长运行驾驶、碰撞、计时、穿环和粒子，最终步数四舍五入。它不会绘制场景。`renderOnce()` 只绘制一帧。`pause(false)` 恢复实时运行。
+- `teleport({s,lateral,alt,speed})` 使用米和米/秒，传入 s 时对准前方下一环。放置本身不计分。`setSpeed(0…1)` 使用巡航速度比例。`setAltitudeTarget(m)` 与 `nudgeAltitude(m)` 分别设定目标高度与相对变化。`triggerTurbo()` 尝试消耗充能。`giveTurboCharge(n)` 仅在截图模式可用。
+- `setMode('drive'|'orbit')`、`setOrbit({theta,phi,radius})`、`setCameraPose('hero'|'canal'|'closeup'|'aerial')` 和 `lockCamera(false)` 控制相机。轨道镜头角度使用弧度。
+- `setWeather('morning'|'dusk'|'rain')`、`setQuality('low'|'balanced'|'ultra')`、`setTechnique(name,on)`、`setAllTechniques(on)` 控制画面。技术名为 `volumetric`、`pbr`、`planarReflection`、`atmosphere` 和 `dof`。
+- `setDrawer(open)`、`setHudHidden(value)`、`setMuted(value)`、`restart()` 控制界面与当前局。`state()` 返回赛道长度、分区、飞行姿态、光圈与圈速、积分、推力倒计时、粒子数、碰撞、音频、纪录、画质与整帧计数。技术原始选择在 `toggles`，应用档位限制后的状态在 `effective`。
 
-`setDrawer(true)` 展开抽屉。`setSpeed(0.8)` 设置归一化巡航速度。`setOrbit({theta:2.76,phi:1.225,radius:9.15})` 切入漫游并直接设置镜头，角度单位为弧度，俯仰从正 Y 轴起算。固定机位名称为 `hero`、`canal`、`closeup`、`aerial`。用 `lockCamera(false)` 和 `pause(false)` 恢复跟随和动画。
+## 本次验收
 
-[手机全开](screenshots/02-mobile-after-allon.png) · [手机全关](screenshots/03-mobile-before-alloff.png) · [手机检视](screenshots/06-mobile-drawer-open.png) · [桌面全开](screenshots/09-desktop-after-allon.png) · [桌面全关](screenshots/10-desktop-before-alloff.png) · [桌面雨夜](screenshots/11-desktop-weather-rain-night.png) · [桌面检视](screenshots/12-desktop-drawer-open.png) · [完整报告](screenshots/report.json)
+190 条 Node 用例覆盖赛道、布局与交通、升降、碰撞、穿环、涡轮、音频、雷达、纪录、相机、状态和静态约束。闭环测试沿 20 个环心连续运行两圈。浏览器中的纪录测试采用分段定位后真实过环，以便在软件渲染下快速核对 20 次碰撞判定、积分、提示与持久化。报告中的这项测试圈速仅用于复现，不代表实际驾驶耗时。
 
-截图环境为 Chromium 的 SwiftShader 软件渲染。图像验证包括 PNG 解码、像素亮度、对比度、黑屏和配对差值检查。OnePlus Ace 3 的 60 FPS 是性能目标，仍需在实机上测量。
+均衡档晴晨追尾图计入镜像和后期，共 89 次绘制、373,354 个三角形。九个画面中的最高三角形数为 377,862。逐个关闭渲染技术，在固定视角比较每像素 RGB 平均绝对差超过 8 个色阶的像素占比，体积光为 14.1%，PBR 为 35.9%，平面反射为 42.1%，大气透视为 31.4%，电影景深为 25.8%。

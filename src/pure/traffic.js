@@ -1,3 +1,4 @@
+import { point } from './circuit.js'
 import { mulberry32 } from './prng.js'
 import { wrap } from './spline.js'
 
@@ -13,15 +14,19 @@ export function traffic(lanes, seed = 86) {
     const offset = random() + lane.direction*.28
     for (let i = 0; i < count; i++) {
       const u = wrap((i + random() * 0.4 + offset) / count)
-      cars.push({ u, lane, speed: lane.speed, z: (u - 0.5) * lane.length })
+      cars.push({ u, lane, speed: lane.speed, s:u*lane.length,...point(u*lane.length,lane.lateral,lane.y) })
     }
   }
-  function step(dt) {
+  const origin=cars.map(c=>c.u)
+  let time=0
+  function at(t) {
+    time=t
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i]
-      c.u = wrap(c.u + c.lane.direction * c.speed * dt / c.lane.length)
-      c.z = (c.u - 0.5) * c.lane.length
+      c.u = wrap(origin[i] + c.lane.direction * c.speed * t / c.lane.length)
+      c.s = c.u*c.lane.length
+      point(c.s,c.lane.lateral,c.lane.y,c)
     }
   }
-  return { cars, step }
+  return { cars, at, step:dt=>at(time+dt) }
 }

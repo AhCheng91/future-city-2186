@@ -8,7 +8,7 @@ export function boxes(parent) {
     if(!batches.has(m)) batches.set(m,[])
     helper.position.set(x,y,z)
     helper.scale.set(w,h,d)
-    helper.rotation.set(rx,ry,rz)
+    helper.rotation.set(rx,ry,rz,'YXZ')
     helper.updateMatrix()
     batches.get(m).push({matrix:helper.matrix.clone(), tint})
   }

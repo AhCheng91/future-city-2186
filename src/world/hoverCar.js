@@ -135,7 +135,8 @@ export function hoverCar(scene,m) {
       void main(){
         v=uv;
         vec3 p=position;
-        p.z=2.515+(p.z-2.515)*(1.+power*1.75);
+        p.x+=(v.x-.5)*power*.24;
+        p.z=2.515+(p.z-2.515)*(1.+power*1.48);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`varying vec2 v;uniform float power,t;

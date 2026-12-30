@@ -1,45 +1,42 @@
 import { mulberry32 } from './prng.js'
-
-export const canalHalfWidth = 19
-export const embankmentWidth = 10
-export const startZ = 400
-export const cityHalfLength = 530
-export const prototypes = ['glass', 'steel', 'stone']
-
-export function cityLayout(seed = 2186) {
-  const random = mulberry32(seed)
-  const buildings = []
-  const bridge = { z: 38, x: 49, width: 33, height: 92, towerHeight: 216 }
-  const spire = { x: 123, z: -342, height: 284 }
-  const platforms = [
-    { x: -25, z: 243, y: 51, radius: 12 },
-    { x: 26, z: 164, y: 73, radius: 15 },
-    { x: -30, z: -175, y: 34, radius: 17 },
-  ]
-  // Three staggered strips on each bank. Reserve entire blocks for the landmarks.
-  for (const side of [-1, 1]) {
-    for (let row = 0; row < 3; row++) {
-      for (let i = 0; i < 36; i++) {
-        const z = (i - 17.5) * 29 + random() * 3 - 1.5 + (row % 2) * 5
-        if (row === 0 && Math.abs(z - bridge.z) < 38) continue
-        if (row === 2 && side > 0 && Math.abs(z - spire.z) < 33) continue
-        const w = 17 + random() * (row ? 17 : 12)
-        const d = 16 + random() * 9
-        const x = side * (31 + w / 2 + random() * 6 + row * 41)
-        const central = 1 - Math.abs(z) / cityHalfLength
-        let h = 25 + random() * 50 + central * (30 + random() * 65) + row * 23
-        if (!row && z > 70 && z < 355) h *= 0.54 + random() * 0.51
-        buildings.push({ x, z, w, d, h: Math.max(25, Math.min(h, 220)),
-          type: prototypes[Math.floor(random() * 3)], row, side })
-      }
+import { L,deltaS,districtAt,point,waterWidth } from './circuit.js'
+export const canalHalfWidth=19,embankmentWidth=10
+export const prototypes=['glass','steel','stone']
+export const railHeight=s=>12.2+9*Math.cos(Math.PI*.5*Math.min(1,Math.abs(deltaS(s,2380))/384))**2
+export const railLat=s=>waterWidth(s)+4.6+1.7*Math.sin(8*Math.PI*s/L)
+export const consist=6
+export const bridges=[{s:800,base:18,h:4,d:16,towerHeight:218},
+  {s:963,base:22,h:3.5,d:11,towerHeight:72},
+  {s:1110,base:26,h:5,d:14,towerHeight:98}]
+const block=(s,lateral)=>({s,lateral,...point(s,lateral),district:districtAt(s).id})
+export function cityLayout(seed=2186){
+  const random=mulberry32(seed), buildings=[]
+  const spire={...block(2390,-52),height:308}
+  const platforms=[[448,-31,64,11],[1580,-30,46,15],[1750,29,62,17],
+    [2220,-30,78,14],[2500,29,69,12]].map(([s,l,y,radius])=>({...block(s,l),y,radius}))
+  const ranges={neon:[60,200],canyon:[92,214],plaza:[27,90],viaduct:[77,232]}
+  for(const side of [-1,1])for(let row=0;row<3;row++){
+    const count=82
+    for(let i=0;i<count;i++){
+      const s=(i+.19+row*.27)*L/count+random()*2
+      if(row===0&&(bridges.some(b=>Math.abs(s-b.s)<(b===bridges[0]?42:24))||
+        side<0&&Math.abs(s-spire.s)<39))continue
+      const w=17+random()*12
+      const d=(18+random()*9)*(side>0&&s%(L/2)>700?1-.16*(row+1):1)
+      const l=side*(waterWidth(s)+16+w*.5+random()*5+row*36)
+      const p=block(s,l), [low,high]=ranges[p.district]
+      const h=low+(high-low)*(.67*random()+.155*row)
+      const type=prototypes[Math.floor(random()*3)]
+      buildings.push({...p,w,d,h,type,row,side})
     }
   }
-  const lanes = [-12, 11, -6, 15, -19].map((x, i) => ({
-    x, y: [19, 23, 38, 49, 58][i], direction: i % 2 ? -1 : 1,
-    speed: [27, 38, 49, 44, 34][i], length: 1000,
+  const lanes=[-13,10,-6,14,-18].map((lateral,i)=>({
+    lateral,y:[34,39,46,52,60][i],direction:i%2?-1:1,
+    speed:[27,38,49,44,34][i],length:L
   }))
-  const track = [[18, -470], [20, -320], [17, -110], [22, 110], [15, 275], [18, 444],
-    [26, 505], [29, 350], [28, 120], [29, -130], [28, -385], [25, -507]]
-    .map(([x, z]) => ({x, y: 14.5, z}))
-  return { buildings, bridge, spire, platforms, track, lanes, canalHalfWidth, embankmentWidth }
+  const track=Array.from({length:136},(_,i)=>{
+    const s=i*L/136,{x,y,z}=point(s,railLat(s),railHeight(s))
+    return {x,y,z}
+  })
+  return {buildings,bridges,spire,platforms,track,lanes,canalHalfWidth,embankmentWidth}
 }

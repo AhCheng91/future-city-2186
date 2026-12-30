@@ -40,3 +40,28 @@ test('源码无远程资源和外部图片加载',()=>{
     assert.doesNotMatch(s,/TextureLoader|ImageLoader|fetch\(/)
   }
 })
+test('版本号与测试脚本',()=>{
+  const pkg=JSON.parse(read('package.json'))
+  assert.equal(pkg.version,'2.0.0');assert.equal(pkg.scripts.test,'node --test tests/*.test.mjs')
+})
+test('三种天气、飞行与壁纸按钮',()=>{
+  const s=read('index.html')
+  for(const t of ['晴晨','雾霭黄昏','霓虹雨夜','▲ 上升','▼ 下降','⚡ 冲刺','↻ 重开','👁','🔊'])assert.ok(s.includes(t))
+  assert.match(s,/id="fps">--/);assert.doesNotMatch(s,/<audio/i)
+})
+test('音频与持久存储',()=>{
+  const s=read('src/audio/soundscape.js')
+  for(const t of ['AudioContext','DynamicsCompressorNode','localStorage'])assert.ok(s.includes(t))
+})
+test('源码、脚本与测试串安全审计',()=>{
+  const banned=new RegExp(['s'+'k'+'-', 'TO'+'DO'].join('|'))
+  for(const dir of ['src','scripts','tests'])for(const f of readdirSync(dir,{recursive:true})){
+    if(/\.(m?js|css)$/.test(f))assert.doesNotMatch(read(dir+'/'+f),banned)
+  }
+  assert.doesNotMatch(read('index.html'),banned)
+})
+test('无外部媒体',()=>{
+  const re=/<audio|\.(mp3|wav|ogg|webp|jpe?g|png)\b/i
+  assert.doesNotMatch(read('index.html'),re)
+  for(const f of readdirSync('src',{recursive:true}))if(/\.(js|css)$/.test(f))assert.doesNotMatch(read('src/'+f),re)
+})

@@ -25,7 +25,7 @@ export function dof(renderer,camera) {
     source:{value:hdr.texture}, depth:{value:hdr.depthTexture}, soft:{value:blur.texture},
     lights:{value:bright.texture}, bloom:{value:glow.texture},focus:{value:11},
     clipRange:{value:new T.Vector2(camera.near,camera.far)},
-    aperture:{value:1}, passage:{value:0}, mist:{value:new T.Color()}, pixels:{value:new T.Vector2()}, radius:{value:2},
+    aperture:{value:1}, pixels:{value:new T.Vector2()}, radius:{value:2},
     taps:{value:12}, enabled:{value:true},
   }
   function pass(shader,output=false){
@@ -81,8 +81,7 @@ export function dof(renderer,camera) {
     ${coc}
     uniform sampler2D soft,bloom;
     uniform bool enabled;
-    uniform float passage;
-    uniform vec3 mist;
+
     void main(){
       vec3 color=texture2D(source,v).rgb;
       if(enabled) color=mix(color,texture2D(soft,v).rgb,clamp(circle(v)*.72,0.,1.));
@@ -91,12 +90,6 @@ export function dof(renderer,camera) {
       color*=1.-.67*dot(p,p);
       color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,1.13);
       color=max(color,vec3(0.));
-      // The loop seam is hidden inside a short bank of mist.
-      if(passage>0.){
-        float phase=min(passage,1.-passage);
-        float fog=smoothstep(.015+dot(p,p)*.22,.41,phase);
-        color=mix(color,mist*1.4,fog);
-      }
       gl_FragColor=vec4(color,1.);
       #include <tonemapping_fragment>
       gl_FragColor.rgb=smoothstep(vec3(-.09),vec3(1.08),gl_FragColor.rgb)*.77+gl_FragColor.rgb*.23;
@@ -120,12 +113,10 @@ export function dof(renderer,camera) {
     renderer.setRenderTarget(target)
     renderer.render(scene,ortho)
   }
-  function render(world, active, focus, speed, orbit, passage, mist){
-    u.passage.value=passage
-    u.mist.value.copy(mist)
+  function render(world, active, focus, speed, orbit){
     u.focus.value=focus
     u.enabled.value=active
-    u.aperture.value=orbit ? 2.15 : 1-.83*speed/70
+    u.aperture.value=orbit ? 2.15 : 1-.79*speed/120
     renderer.setRenderTarget(hdr)
     renderer.render(world,camera)
     if(active)run(bokeh,blur)

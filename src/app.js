@@ -2,8 +2,8 @@ import * as T from 'three'
 import { cityLayout } from './pure/cityLayout.js'
 import { createFlags } from './pure/flags.js'
 import { weather, defaultWeather } from './pure/weather.js'
-import { tiers, tierId, resolvePixelRatio } from './pure/quality.js'
-import { clamp, damp, chaseFov } from './pure/camera.js'
+import { tiers, resolvePixelRatio } from './pure/quality.js'
+import { damp, chaseFov } from './pure/camera.js'
 import { createSky } from './world/sky.js'
 import { materials } from './world/textures.js'
 import { buildCity } from './world/city.js'
@@ -22,26 +22,66 @@ import { inspector } from './ui/inspector.js'
 import { bars } from './ui/bars.js'
 import { hud } from './ui/hud.js'
 
+import { point,sample,L,districtAt,districts,deltaS } from './pure/circuit.js'
+import { hudState } from './pure/hudModel.js'
+import { race,rings,checkRings,tickRace,ringGuide,nextIndex } from './pure/rings.js'
+import { triggerTurbo } from './pure/turbo.js'
+import { readRecords,saveRecords,updateRecords } from './pure/records.js'
+import { soundscape } from './audio/soundscape.js'
+import { gates } from './world/rings.js'
+import { wake } from './world/wake.js'
+
 export function App(capture){
   document.body.classList.toggle('capture',capture)
   const canvas=document.querySelector('#view')
   const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',preserveDrawingBuffer:capture})
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.info.autoReset=false
-  const world=new T.Scene(), camera=new T.PerspectiveCamera(58,1,.23,1650)
+  const world=new T.Scene(), camera=new T.PerspectiveCamera(58,1,.22,3100)
   const layout=cityLayout(), sky=createSky(world,renderer), lib=materials(sky)
   const city=buildCity(world,layout,lib), train=monorail(world,layout.track,lib)
   const vehicles=airTraffic(world,layout.lanes,lib), player=hoverCar(world,lib)
   const water=canal(world), fog=atmosphere(world), shafts=volumetric(world), drops=rain(world)
+  const energy=gates(world), spray=wake(world), audio=soundscape()
   const mirror=planarReflection(renderer,world,water.surface,drops.lines)
   const post=dof(renderer,camera)
   lib.capture(world)
-  const drive=driveController(), orbit=orbitController(canvas), car=drive.car
+  const drive=driveController(layout,()=>api.triggerTurbo()), orbit=orbitController(canvas), car=drive.car
   const flags=createFlags(), meter=hud()
   let mode='drive', climate=defaultWeather, quality='balanced', drawerOpen=false
   let effective=flags.effective(quality), paused=capture, clock=0, last=0, pose=null
   let dirty=true, resizeNeeded=true, deviceRatio=0, moving=1
-  const size=new T.Vector2()
+  const size=new T.Vector2(), game=race()
+  const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)}
+  let records=readRecords(storage),hudHidden=false
+  const prior={},camFrame={},farFrame={}
+  function simulate(dt){
+    clock+=dt
+    if(mode==='orbit'){orbit.step(dt,pos);return}
+    prior.travel=car.travel;prior.s=car.s;prior.alt=car.alt;prior.lateral=car.lateral
+    tickRace(game,dt);energy.step(dt)
+    const impact=drive.step(dt,clock,game)
+    if(impact)audio.thud(impact)
+    const event=checkRings(game,prior,car)
+    if(event?.hit){
+      energy.fire(event.ring,car)
+      audio.chime(event.combo)
+    }
+    if(event?.lap){
+      records=updateRecords(records,{lapMs:event.lapTime*1000,score:game.score})
+      saveRecords(storage,records);meter.complete(event,records,clock)
+    }
+    spray.step(dt,car)
+    followAlt=damp(followAlt,car.alt,11,dt)
+    const target=chaseFov(car.speed,game.boost,game.turbo)
+    driveFov=damp(driveFov,target,target>driveFov?13:3.8,dt)
+  }
+  function advance(seconds){
+    if(!Number.isFinite(seconds)||seconds<0)return
+    const steps=Math.round(seconds*60)
+    for(let i=0;i<steps;i++)simulate(1/60)
+    refresh()
+  }
   function resize(){
     deviceRatio=window.devicePixelRatio||1
     const w=Math.round(window.visualViewport?.width||innerWidth)
@@ -54,11 +94,12 @@ export function App(capture){
     post.resize(size.x,size.y,tiers[quality])
     resizeNeeded=false
   }
-  function requestResize(){resizeNeeded=true;dirty=true}
+  function requestResize(){resizeNeeded=true;dirty=true;dirtyPose=true}
+  window.addEventListener('orientationchange',requestResize)
   window.addEventListener('resize',requestResize)
   window.visualViewport?.addEventListener('resize',requestResize)
   const fromPos=new T.Vector3(),fromRot=new T.Quaternion(), look=new T.Vector3(), pos=new T.Vector3()
-  let prevFov=58, followX=0, driveFov=58
+  let prevFov=58, followAlt=car.alt, driveFov=58
   function transition(){
     fromPos.copy(camera.position); fromRot.copy(camera.quaternion)
     prevFov=camera.fov;moving=capture||paused?1:0
@@ -67,29 +108,47 @@ export function App(capture){
     const narrow=camera.aspect<.8
     const frame=pose||mode
     let fov=58
+    camera.up.set(0,1,0)
     if(frame==='orbit'||frame==='closeup'){
-      if(frame==='orbit')orbit.step(dt,pos)
+      if(frame==='orbit')orbit.step(0,pos)
       else pos.set(4.9,2.1,-6.7)
-      pos.x+=car.x;pos.y=Math.max(.55,pos.y+car.y);pos.z+=car.z
-      camera.position.copy(pos)
-      camera.up.set(0,1,0)
-      look.set(car.x,car.y,car.z)
-      // Compensate for perspective on the long nose in a portrait close-up.
-      if(narrow){
-        const dx=pos.x-car.x, dz=pos.z-car.z
-        look.x+=.53*dx*dz/Math.max(1,dx*dx+dz*dz)
-      }
-      camera.lookAt(look)
+      camera.position.set(car.x+car.nx*pos.x-car.tx*pos.z,Math.max(.55,car.y+pos.y),car.z+car.nz*pos.x-car.tz*pos.z)
+      camera.lookAt(look.set(car.x,car.y,car.z))
       fov=narrow?55:50
-    } else if(frame==='canal'||frame==='aerial'){
-      camera.position.set(frame==='canal'?3:-12,frame==='canal'?1.15:115,car.z-6)
-      camera.up.set(0,1,0)
-      camera.lookAt(look.set(0,frame==='canal'?28:3,car.z-(frame==='canal'?310:140)))
-    } else {
-      followX=damp(followX,car.x+car.yaw*2.4,8,dt)
-      driveFov=damp(driveFov,chaseFov(car.speed),5,dt)
-      camera.position.set(followX,narrow?8.06:8.19,car.z+(narrow?10.84:9.46))
-      camera.rotation.set(narrow?-.09:-.101,car.yaw*.37,car.roll*.17,'YXZ')
+    }else if(frame==='canal'||frame==='aerial'){
+      if(frame==='canal'){
+        point(car.s+6,3,1.15,camFrame);point(car.s+165,0,18,farFrame)
+        camera.position.copy(camFrame);camera.lookAt(look.copy(farFrame))
+      }else{
+        camera.position.set(210,narrow?1440:1020,narrow?420:980)
+        camera.lookAt(look.set(210,0,0))
+      }
+    }else{
+      const high=followAlt/55
+      let back=narrow?10.6:9.35
+      let height=followAlt+3.95+high*2.65
+      // Keep the camera on the same side of a deck until the tail clears it.
+      for(const b of layout.bridges){
+        const d=deltaS(car.s,b.s)
+        if(d>=-b.d/2-6&&d<=b.d/2+back+3){
+          const edge=b.d/2+1.4
+          if(car.alt<b.base){
+            const margin=Math.max(0,Math.abs(d-back)-edge)
+            height=Math.min(height,b.base-.72+Math.max(0,margin-2)*.35)
+          }else if(car.alt<=b.base+b.h+1.2&&d>edge){
+            back=Math.min(back,d-edge)
+            height=car.alt+back*.4
+          }
+        }
+      }
+      const stats=drive.physics.stats
+      const shake=.13*stats.impact*stats.shake/.22
+      const offset=car.heading*2+shake*Math.sin(91*clock)
+      camera.position.set(car.x-car.tx*back+car.nx*offset,height+shake*Math.sin(126*clock),car.z-car.tz*back+car.nz*offset)
+      sample(car.s+17,camFrame)
+      const curve=Math.atan2(camFrame.tx*car.nx+camFrame.tz*car.nz,camFrame.tx*car.tx+camFrame.tz*car.tz)
+      const tilt=Math.atan2(height-car.alt,back)
+      camera.rotation.set(-tilt+.245+high*.055,car.yaw-car.heading*.69-curve*.63,car.roll*.17,'YXZ')
       fov=driveFov
     }
     if(moving<1){
@@ -101,25 +160,35 @@ export function App(capture){
     }
     camera.fov=fov;camera.updateProjectionMatrix()
   }
+  function refresh(){
+    if(!locked||dirtyPose)updateCamera(0)
+    audio.update(car,game,climate)
+    meter.update(car,game,clock,true);dirty=true
+  }
   function frame(now,once=false){
-    const elapsed=last ? Math.max(0,(now-last)*.001) : 0
+    const elapsed=last?Math.max(0,(now-last)*.001):0
     last=now
-    const dt=paused||once ? 0 : Math.min(.09,elapsed)
+    const dt=paused||once?0:Math.min(.1,elapsed)
     if(resizeNeeded||deviceRatio!==window.devicePixelRatio)resize()
-    clock+=dt
-    drive.step(dt,clock)
+    if(dt){
+      const n=Math.ceil(dt*60)
+      for(let i=0;i<n;i++)simulate(dt/n)
+    }
     if(!locked||dirtyPose)updateCamera(dt)
     dirtyPose=false
     const w=sky.update(dt,effective,car)
     lib.update(w,effective.pbr)
     fog(w,effective.atmosphere)
-    city(w,clock);train(w,clock);vehicles(w,dt);player.update(car,clock,car.power)
-    water.update(w,clock);shafts(w,clock,effective.volumetric);drops.update(w,clock,tiers[quality].rain)
-    // Report the complete visible frame, including the reflection and compositing.
+    city(w,clock);train(w,clock);vehicles(w,clock);player.update(car,clock,car.power)
+    water.update(w,clock,car,game);shafts(w,clock,effective.volumetric);drops.update(w,clock,tiers[quality].rain)
+    energy.draw(game,clock,size.y,effective.atmosphere?w.density:0)
+    spray.draw(size.y)
+    audio.update(car,game,climate)
     renderer.info.reset()
     mirror.render(camera,effective.planarReflection)
-    post.render(world,effective.dof,camera.position.distanceTo(player.root.position),car.speed,mode==='orbit',mode==='drive'&&!locked?car.passage:0,w.fog)
-    meter.update(elapsed,now,renderer.info.render,car.speed,dirty||once)
+    post.render(world,effective.dof,camera.position.distanceTo(player.root.position),car.speed,mode==='orbit')
+    meter.render(once||paused?0:elapsed,renderer.info.render,dirty||once)
+    if(!hudHidden)meter.update(car,game,clock,dirty||once)
     dirty=false
   }
   let locked=false,dirtyPose=false
@@ -129,12 +198,49 @@ export function App(capture){
     whenReady:()=>ready,
     state:()=>({mode,weather:climate,quality,toggles:flags.snapshot(),effective:{...effective},
       drawerOpen,...meter.stats,speed:car.speed,paused, fov:camera.fov,roll:car.roll,x:car.x,z:car.z,
-      camera:camera.position.toArray(),time:clock,dpr:renderer.getPixelRatio()}),
+      camera:camera.position.toArray(),time:clock,dpr:renderer.getPixelRatio(),
+      ...game,armed:game.armed.slice(),circuitLength:L,district:districtAt(car.s).id,districtName:districtAt(car.s).name,
+      districts:districts.map(d=>d.id),s:car.s,lateral:car.lateral,alt:car.alt,altitude:car.alt,vy:car.vy,pitch:car.pitch,
+      ringsTotal:rings.length,nextRing:rings[game.ringIndex],nextRingDistance:ringGuide(car,rings[game.ringIndex]).distance,
+      collision:{...drive.physics.stats},wakeParticles:spray.count,burstParticles:energy.count,axes:{...drive.axes},
+      hudHidden,audio:audio.state(),records:{...records}}),
+    teleport(params){
+      drive.place(params)
+      if(params.s!=null)game.ringIndex=nextIndex(car.s)
+      followAlt=car.alt;driveFov=chaseFov(car.speed,game.boost,game.turbo)
+      dirtyPose=true;refresh()
+    },
+    advance,
+    setAltitudeTarget:m=>drive.target(m),
+    nudgeAltitude:m=>drive.target(car.alt+m),
+    restart(){
+      api.setMode('drive');api.setDrawer(false)
+      drive.reset();Object.assign(game,race());clock=0
+      followAlt=car.alt;driveFov=58;moving=1
+      energy.reset();spray.reset();meter.clear();refresh()
+    },
+    setHudHidden(v){
+      hudHidden=!!v;drive.release()
+      for(const el of document.querySelectorAll('header,footer,#race,#tools,#toast'))el.inert=hudHidden
+      if(hudHidden)api.setDrawer(false)
+      document.body.classList.toggle('hud-hidden',hudHidden)
+      dirty=true
+    },
+    setMuted(v){
+      audio.setMuted(v)
+      const button=document.querySelector('#mute')
+      button.setAttribute('aria-pressed',!!v)
+      button.setAttribute('aria-label',v?'🔇 开启声音':'🔊 静音')
+    },
+    triggerTurbo(){
+      if(mode!=='drive'||!triggerTurbo(game,car))return false
+      audio.whoosh(true);refresh();return true
+    },
     setWeather(id){
       if(!Object.hasOwn(weather,id))return
       climate=id;sky.change(id,capture||paused);sync()
     },
-    setQuality(id){ quality=tierId(id);requestResize();sync() },
+    setQuality(id){ if(!Object.hasOwn(tiers,id))return;quality=id;requestResize();sync() },
     setMode(id){
       if(id!=='orbit'&&id!=='drive')return
       locked=false;pose=null
@@ -143,7 +249,7 @@ export function App(capture){
     },
     setTechnique(k,v){flags.set(k,v);sync()},
     setAllTechniques(v){flags.setAll(v);sync()},
-    setDrawer(v){drawerOpen=!!v;sync()},
+    setDrawer(v){drawerOpen=!!v;if(v)drive.release();sync()},
     setSpeed(s){drive.setSpeed(s);driveFov=chaseFov(car.speed);dirty=true},
     setOrbit(params){api.setMode('orbit');orbit.set(params);moving=1;dirty=true},
     setCameraPose(name){
@@ -161,13 +267,21 @@ export function App(capture){
     },
   }
   const drawBars=bars(api), drawPanel=inspector(api)
+  if(capture)api.giveTurboCharge=n=>{game.turboCharge=Math.min(100,Math.max(0,n));refresh()}
+  api.setMuted(audio.state().muted)
+  meter.bind(api)
+  window.addEventListener('pointerdown',e=>{
+    if(!hudHidden)return
+    e.preventDefault();e.stopImmediatePropagation();api.setHudHidden(hudState(hudHidden,'restore'))
+  },true)
   function sync(){
     effective=flags.effective(quality)
+    document.querySelector('#tools').hidden=mode!=='drive'
     drawBars(mode,climate);drawPanel(drawerOpen,quality,effective)
     dirty=true
   }
   function tick(now){
-    if(!presenting&&(!paused||(!capture&&dirty)))frame(now)
+    if(!presenting&&(!paused||(dirty&&(!capture||resizeNeeded))))frame(now)
     requestAnimationFrame(tick)
   }
   sync()

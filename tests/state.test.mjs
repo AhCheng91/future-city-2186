@@ -64,9 +64,9 @@ test('追尾阻尼逐步逼近且无过冲',()=>{
 })
 test('阻尼对步长划分不敏感',()=>assert.ok(Math.abs(damp(damp(0,10,3,.2),10,3,.8)-damp(0,10,3,1))<1e-8))
 test('车速与 FOV 单调相关',()=>{
-  for(let i=0;i<70;i++)assert.ok(chaseFov(i+1)>chaseFov(i))
+  for(let i=0;i<120;i++)assert.ok(chaseFov(i+1)>chaseFov(i))
 })
-test('视场角上下限',()=>assert.deepEqual([chaseFov(-1),chaseFov(100)],[58,74]))
+test('视场角上下限',()=>assert.deepEqual([chaseFov(-1),chaseFov(130)],[58,78]))
 test('转向侧倾正负及限幅',()=>{
   assert.equal(bank(0),0);assert.ok(bank(-.3)<0&&bank(.3)>0)
   assert.equal(bank(3),bank(1));assert.ok(bank(3)<.4)

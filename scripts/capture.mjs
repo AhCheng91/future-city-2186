@@ -8,7 +8,7 @@ import {strict as assert} from 'node:assert'
 const root=resolve('dist'), start=Date.now()
 const report={screenshots:[],consoleErrors:0,pageExceptions:0,logErrors:0,failedRequests:0,externalRequests:0,issues:[],warnings:[]}
 const quick=process.argv.includes('--quick'),check=process.argv.includes('--controls')
-const output=quick?'review':'screenshots'
+const output='screenshots'
 await mkdir(output,{recursive:true})
 const server=createServer(async(req,res)=>{
   const route=new URL(req.url,'http://127.0.0.1').pathname
@@ -24,7 +24,7 @@ const server=createServer(async(req,res)=>{
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
 const site='http://127.0.0.1:'+server.address().port+'/?capture=1'
-const profile=await mkdtemp(resolve('city-chrome-'))
+const profile=await mkdtemp('/tmp/city2186-')
 const chrome=spawn('/usr/lib/chromium/chromium',[
   '--headless=new','--no-sandbox','--disable-dev-shm-usage','--hide-scrollbars',
   '--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist',
@@ -74,8 +74,8 @@ async function evaluate(expression){
   if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text)
   return r.result.value
 }
-const metrics=(mobile,width=390)=>send('Emulation.setDeviceMetricsOverride',mobile?
-  {width,height:844,deviceScaleFactor:2,mobile:true}:{width:1280,height:720,deviceScaleFactor:1,mobile:false})
+const metrics=(mobile,width=390,height=844)=>send('Emulation.setDeviceMetricsOverride',mobile?
+  {width,height,deviceScaleFactor:2,mobile:true}:{width:1280,height:720,deviceScaleFactor:1,mobile:false})
 const configure=async code=>evaluate(`(async()=>{const c=window.__city;c.pause(true);${code};await c.renderOnce();return c.state()})()`)
 async function photo(name,code=''){
   const state=await configure(code)
@@ -83,14 +83,21 @@ async function photo(name,code=''){
   const png=Buffer.from(data,'base64')
   const file=name+'.png', width=png.readUInt32BE(16),height=png.readUInt32BE(20)
   const {drawCalls,triangles,mode,weather,quality,effective,time}=state
-  report.screenshots.push({file,width,height,drawCalls,triangles,mode,weather,quality,effective,time})
+  const {s,lateral,speed,altitude,ringIndex,ringsPassed,nextRingDistance,combo,score,boost,turbo,turboCharge,
+    district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov}=state
+  report.screenshots.push({file,width,height,drawCalls,triangles,mode,weather,quality,effective,time,
+    s,lateral,speed,altitude,ringIndex,ringsPassed,nextRingDistance,combo,score,boost,turbo,turboCharge,
+    district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov})
+  if(name.startsWith('01-'))assert.ok(combo===2&&ringsPassed===2&&nextRingDistance>=35&&nextRingDistance<=70)
+  if(name.startsWith('03-'))assert.ok(combo>=2&&boost>=1.6&&boost<=1.85&&burstParticles>0)
+  if(name.startsWith('08-'))assert.ok(turbo>0&&speed>60)
   await writeFile(output+'/'+file,png)
   console.log(file,width,height,drawCalls+' calls',triangles+' tris',Date.now()-start+' ms')
-  assert.deepEqual([width,height],name.includes('mobile')?[780,1688]:[1280,720])
+  assert.deepEqual([width,height],name.includes('landscape')?[1688,780]:name.includes('mobile')?[780,1688]:[1280,720])
   assert.ok(drawCalls>10&&triangles>1000)
   if(report.issues.length)throw Error('Browser errors')
 }
-const hero="c.setQuality('balanced');c.setMode('drive');c.setCameraPose('hero');c.setAllTechniques(true);c.setWeather('morning');c.setDrawer(false)"
+const hero="c.setQuality('balanced');c.setMode('drive');c.restart();c.setAllTechniques(true);c.setWeather('morning');c.setDrawer(false)"
 try{
   const port=await new Promise((resolve,reject)=>{
     let log=''
@@ -116,27 +123,29 @@ try{
   await evaluate('window.__city.whenReady()')
   report.renderer=await evaluate(`(()=>{const gl=document.querySelector('canvas').getContext('webgl2');const ext=gl.getExtension('WEBGL_debug_renderer_info');return gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)})()`)
   console.log(report.renderer)
-  if(check){
-    const {controls}=await import('./controls.mjs')
-    await controls({send,evaluate,configure,metrics,hero})
-  }else{
-    await photo('01-mobile-default',hero)
-    if(!quick){
-      await photo('02-mobile-after-allon')
-      await photo('03-mobile-before-alloff','c.setAllTechniques(false)')
-    }
-    await photo('04-mobile-weather-dusk',"c.setAllTechniques(true);c.setWeather('dusk')")
-    await photo('05-mobile-weather-rain-night',"c.setWeather('rain')")
-    await photo('06-mobile-drawer-open',"c.setWeather('morning');c.setDrawer(true)")
-    await photo('07-mobile-orbit-closeup',"c.setDrawer(false);c.setMode('orbit');c.setOrbit({theta:2.76,phi:1.225,radius:9.15})")
+  const initial=await evaluate('__city.state()')
+  Object.assign(report,{circuitLength:initial.circuitLength,ringCount:initial.ringsTotal,distinctDistricts:initial.districts})
+  if(!check){
+    const two=hero+`;c.teleport({s:0,alt:4,lateral:0,speed:24});c.advance(3.25);
+      c.teleport({s:195,lateral:-6,alt:4.8,speed:33});c.advance(.42)`
+    const morning=two+`;c.teleport({alt:9,lateral:1,speed:27});c.advance(2.25)`
+    await photo('01-mobile-default-rings',morning)
+    await photo('02-mobile-elevated-view',hero+';c.teleport({s:2233,lateral:5,alt:42,speed:38})')
+    await photo('03-mobile-ring-boost',two)
+    await photo('04-mobile-rain-night',hero+";c.setWeather('rain');c.teleport({s:15,alt:3.2,speed:21});c.advance(.65)")
+    await photo('05-mobile-drawer',morning+";c.setDrawer(true)")
     await metrics(false)
-    await photo('08-desktop-default',hero)
-    if(!quick){
-      await photo('09-desktop-after-allon')
-      await photo('10-desktop-before-alloff','c.setAllTechniques(false)')
-    }
-    await photo('11-desktop-weather-rain-night',"c.setAllTechniques(true);c.setWeather('rain')")
-    if(!quick)await photo('12-desktop-drawer-open',"c.setWeather('morning');c.setDrawer(true)")
+    await photo('06-desktop-circuit',hero+';c.advance(18.3);c.teleport({s:681,lateral:-3,alt:10,speed:34})')
+    await metrics(true)
+    await photo('07-mobile-hud-hidden',hero+";c.setHudHidden(true);c.teleport({s:1596,lateral:1,alt:6,speed:18});c.setWeather('dusk')")
+    await photo('08-mobile-turbo',morning+';c.setHudHidden(false);c.triggerTurbo();c.advance(.3)')
+    await metrics(true,844,390)
+    await photo('09-mobile-landscape',hero+';c.teleport({s:733,lateral:-2,alt:8,speed:42})')
+  }
+  if(!quick){
+    await metrics(true)
+    const {controls}=await import('./controls.mjs')
+    report.controls=await controls({send,evaluate,configure,metrics,hero})
   }
   assert.equal(report.issues.length,0)
 }catch(err){
@@ -155,6 +164,16 @@ try{
   server.close()
   await rm(profile,{recursive:true,force:true,maxRetries:4})
   report.elapsedMs=Date.now()-start
-  if(!check)await writeFile(output+'/report.json',JSON.stringify(report,null,2)+'\n')
+  if(!quick){
+    const file=output+'/report.json'
+    if(check){
+      try{
+        const original=JSON.parse(await readFile(file,'utf8'))
+        original.controls=report.controls
+        original.controlsRun={...report,screenshots:undefined,controls:undefined}
+        await writeFile(file,JSON.stringify(original,null,2)+'\n')
+      }catch{await writeFile(file,JSON.stringify(report,null,2)+'\n')}
+    }else await writeFile(file,JSON.stringify(report,null,2)+'\n')
+  }
   console.log('Errors:',report.issues.length,'Warnings:',report.warnings.length,'Time:',report.elapsedMs+' ms')
 }

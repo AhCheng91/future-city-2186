@@ -41,19 +41,20 @@ export function airTraffic(scene, lanes, m) {
   }),sim.cars.length)
   trails.material.forceSinglePass=true
   trails.frustumCulled=false;scene.add(trails)
-  return (w,dt)=>{
-    sim.step(dt)
+  return (w,t)=>{
+    sim.at(t)
     lit.color.setScalar(w.neon)
     trails.material.uniforms.gain.value=w.neon
     for(let i=0;i<sim.cars.length;i++){
       const c=sim.cars[i], l=c.lane
-      helper.position.set(l.x,l.y,c.z)
-      helper.rotation.y=l.direction===1 ? 0 : Math.PI
+      helper.position.set(c.x,c.y,c.z)
+      helper.rotation.y=c.yaw+(l.direction===1 ? Math.PI : 0)
       helper.scale.setScalar(1)
       helper.updateMatrix()
       meshes[0].setMatrixAt(i,helper.matrix)
       meshes[1].setMatrixAt(i,helper.matrix)
-      helper.position.z-=l.direction*8.5
+      helper.position.x-=c.tx*l.direction*8.5
+      helper.position.z-=c.tz*l.direction*8.5
       helper.scale.set(4,1,11)
       helper.updateMatrix()
       trails.setMatrixAt(i,helper.matrix)

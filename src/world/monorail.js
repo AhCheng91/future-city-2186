@@ -1,3 +1,4 @@
+import {consist} from '../pure/cityLayout.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { closedSpline } from '../pure/spline.js'
@@ -14,8 +15,8 @@ export function monorail(scene, path, m) {
   const sections=Array.from({length:n+1},(_,i)=>{
     const p=rail.sampleAt(i/n), v=rail.tangent(i/n)
     if(i%8===0) {
-      box(m.stone,p.x,6.65,p.z,.87,13.5,.94)
-      box(m.steel,p.x,12.65,p.z,1.68,1.85,1.9)
+      box(m.stone,p.x,p.y/2,p.z,.87,p.y,.94)
+      box(m.steel,p.x,p.y-1.7,p.z,1.68,1.85,1.9)
     }
     return profile.map(([x,y])=>[p.x+x*v.z,p.y+y,p.z-x*v.x])
   })
@@ -24,8 +25,8 @@ export function monorail(scene, path, m) {
   }
   track.finish(); build()
   const proto=new T.Group(), car=model(proto)
-  car.add(frame,new RoundedBoxGeometry(3.35,3.15,10.6,2,.74))
-  car.add(pane,new RoundedBoxGeometry(3.49,1.64,10.7,2,.44).translate(0,.28,0))
+  car.add(frame,new RoundedBoxGeometry(3.35,3.15,10.6,1,.74))
+  car.add(pane,new RoundedBoxGeometry(3.49,1.64,10.7,1,.44).translate(0,.28,0))
   for(const s of [-1,1]){
     car.bar(stripe,s*1.715,-.71,0,.12,.16,9.85)
     for(let i=-4;i<=4;i+=2){
@@ -36,25 +37,25 @@ export function monorail(scene, path, m) {
   }
   car.finish()
   const train=proto.children.map(p=>{
-    const mesh=new T.InstancedMesh(p.geometry,p.material,5)
+    const mesh=new T.InstancedMesh(p.geometry,p.material,consist)
     mesh.frustumCulled=false;scene.add(mesh)
     return mesh
   })
   let distance=0, nearest=Infinity
   for(let i=0;i<rail.length;i++){
-    const p=rail.sampleAt(i/rail.length), d=Math.hypot(p.x-16,p.z-294)
+    const p=rail.sampleAt(i/rail.length), d=Math.hypot(p.x-24,p.z-15)
     if(d<nearest){nearest=d;distance=i}
   }
   const helper=new T.Object3D(), dir={}
   return (w,t)=>{
     stripe.color.set(0x56eaff).multiplyScalar(w.neon*1.7)
     pane.emissiveIntensity=w.neon*.8
-    for(let i=0;i<5;i++){
+    for(let i=0;i<consist;i++){
       const u=(distance+24*t-i*11.05)/rail.length
       rail.sampleAt(u,helper.position)
       rail.tangent(u,dir)
       helper.position.y+=1.83
-      helper.rotation.y=Math.atan2(dir.x,dir.z)
+      helper.rotation.set(Math.asin(dir.y),Math.atan2(-dir.x,-dir.z),0,'YXZ')
       helper.updateMatrix()
       for(let k=0;k<train.length;k++) train[k].setMatrixAt(i,helper.matrix)
     }

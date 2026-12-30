@@ -1,25 +1,57 @@
+import {formatFps,formatTime,toastVisible} from '../pure/hudModel.js'
+import {rings,ringGuide} from '../pure/rings.js'
+import {canTurbo} from '../pure/turbo.js'
+import {radar} from './radar.js'
+const el=id=>document.getElementById(id)
+const print=(id,v)=>{const node=el(id);if(node.textContent!==String(v))node.textContent=v}
+const score=n=>n.toLocaleString('zh-CN')
 export function hud(){
-  const fps=document.querySelector('#fps'), calls=document.querySelector('#calls')
-  const tris=document.querySelector('#tris'), speed=document.querySelector('#speed')
-  const scale=document.querySelector('.scale')
-  let avg=0, last=0, previous=-1
-  const stats={fps:0,drawCalls:0,triangles:0}
-  function update(dt,now,info,velocity,force) {
-    if(dt>0)avg=avg ? avg*.88+dt*.12 : dt
-    stats.drawCalls=info.calls; stats.triangles=info.triangles
-    if(force||now-last>500) {
-      stats.fps=avg ? +(1/avg).toFixed(avg>.5?1:0) : 0
-      fps.textContent=stats.fps
-      calls.textContent=info.calls
-      tris.textContent=info.triangles>1e6 ? (info.triangles/1e6).toFixed(1)+'M' : (info.triangles/1000).toFixed(1)+'k'
-      last=now
-    }
-    const km=Math.round(velocity*3.6)
-    if(previous!==km){
-      speed.textContent=String(km).padStart(3,'0')
-      scale.style.setProperty('--power',Math.max(4,km/2.52)+'%')
-      previous=km
+  const drawRadar=radar(),turbo=el('turbo'),toast=el('toast')
+  const stats={fps:null,drawCalls:0,triangles:0}
+  let elapsed=0,frames=0,start=null,alt=-1
+  function render(dt,info,force){
+    stats.drawCalls=info.calls;stats.triangles=info.triangles
+    if(dt>0){elapsed+=dt;frames++}
+    if(elapsed>=.5||force){
+      if(elapsed>=.5){stats.fps=frames/elapsed;frames=elapsed=0}
+      print('fps',formatFps(stats.fps));print('calls',info.calls)
+      print('tris',(info.triangles/1000).toFixed(1)+'k')
     }
   }
-  return {stats,update}
+  function update(car,g,time,force){
+    print('speed',String(Math.round(car.speed*3.6)).padStart(3,'0'))
+    el('speedometer').style.setProperty('--power',Math.max(4,car.speed/1.2)+'%')
+    if(force||Math.abs(car.alt-alt)>.55)alt=Math.round(car.alt)
+    print('altitude',alt);el('height').classList.toggle('low',car.alt<4.5)
+    print('passed',g.ringsPassed+'/'+rings.length);print('combo','×'+g.combo)
+    print('score',score(g.score)+' 分');print('timer',formatTime(g.lapTime))
+    el('comboTrack').firstChild.style.transform='scaleX('+g.comboTimer/12+')'
+    const guide=ringGuide(car,rings[g.ringIndex])
+    print('distance',Math.round(guide.distance))
+    el('direction').style.transform='rotate('+guide.angle+'rad)'
+    turbo.classList.toggle('ready',canTurbo(g.turboCharge))
+    turbo.classList.toggle('running',g.turbo>0)
+    turbo.style.setProperty('--charge',g.turboCharge+'%')
+    turbo.setAttribute('aria-label','⚡ 冲刺 '+g.turboCharge+'%')
+    toast.hidden=!toastVisible(start,time)
+    if(!toast.hidden)toast.style.opacity=Math.min(1,(start+2.6-time)/.29)
+    drawRadar(car,g,time,force)
+  }
+  function complete(e,rec,t){
+    start=t
+    toast.querySelector('strong').textContent='完成第 '+e.lap+' 圈 · '+formatTime(e.lapTime)
+    toast.querySelector('small').textContent=(rec.bestLapMs===Math.round(e.lapTime*1000)?'新纪录! ':'')+
+      '最佳 '+formatTime(rec.bestLapMs/1000)+' · 最高分 '+score(rec.highScore)
+  }
+  function bind(api){
+    el('restart').onclick=toast.querySelector('button').onclick=api.restart
+    el('eye').onclick=()=>api.setHudHidden(true)
+    el('mute').onclick=()=>api.setMuted(!api.state().audio.muted)
+    turbo.onclick=()=>{
+      if(!api.triggerTurbo()){
+        turbo.classList.remove('empty');void turbo.offsetWidth;turbo.classList.add('empty')
+      }
+    }
+  }
+  return {stats,render,update,complete,bind,clear(){start=null;alt=-1;toast.hidden=true}}
 }

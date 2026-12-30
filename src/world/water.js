@@ -1,3 +1,4 @@
+import {strip} from './strips.js'
 import * as T from 'three'
 import { canvas, texture } from './textures.js'
 import { mulberry32 } from '../pure/prng.js'
@@ -14,22 +15,22 @@ export function canal(scene) {
   const u={
     reflection:{value:null},matrix:{value:new T.Matrix4()},useMirror:{value:false},waves:{value:noise},
     deep:{value:null},sky:{value:null},sun:{value:null},lightDir:{value:new T.Vector3()},
-    rain:{value:0},time:{value:0},
+    rain:{value:0},time:{value:0},power:{value:0},craft:{value:new T.Vector2()},
   }
-  const surface=new T.Mesh(new T.PlaneGeometry(38,1060).rotateX(-Math.PI/2),new T.ShaderMaterial({
+  const surface=new T.Mesh(strip((w,j)=>[j?w:-w,0]),new T.ShaderMaterial({
     uniforms:u,
     vertexShader:`
-      varying vec3 world; varying vec4 proj;
+      varying vec2 ribbon; varying vec3 world; varying vec4 proj;
       uniform mat4 matrix;
       void main(){
-        world=position;
+        ribbon=uv;world=position;
         proj=matrix*vec4(world,1.);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`
-      varying vec3 world; varying vec4 proj;
+      varying vec2 ribbon; varying vec3 world; varying vec4 proj;
       uniform sampler2D reflection,waves;
-      uniform float rain,time;
+      uniform float rain,time,power;uniform vec2 craft;
       uniform vec3 sun,sky,deep,lightDir;
       uniform bool useMirror;
       vec2 field(vec2 p){
@@ -45,7 +46,7 @@ export function canal(scene) {
       void main(){
         vec3 view=normalize(cameraPosition-world);
         vec2 p=world.xz, drift=vec2(time*.33,time*.73);
-        vec2 wave=field(p*vec2(.79,3.5)-drift)+field(p*vec2(2.,9.)+drift*2.)*.57;
+        vec2 wave=field(vec2(ribbon.y*36.,ribbon.x*2.)-drift)+field(p*vec2(2.,9.)+drift*2.)*.57;
         wave+=field(p*vec2(5.,22.)-drift*3.)*.29;
         if(rain>.01) wave+=rain*(ripples(p*1.5)+ripples(p*.97+.3))*.86;
         vec3 normal=normalize(vec3(wave.x*.135,1.,wave.y*.22));
@@ -54,7 +55,7 @@ export function canal(scene) {
         vec3 color=mix(deep,sky*.42,.19+f*.46+wave.y*.13);
         if(useMirror) {
           vec2 uv=proj.xy/proj.w*.5+.5;
-          vec2 perturb=wave*vec2(.031,.063)*(.2+min(1.,view.y*5.));
+          vec2 perturb=wave*vec2(.023,.046)*(.2+min(1.,view.y*5.));
           vec3 mirror=texture2D(reflection,clamp(uv+perturb,.001,.999)).rgb;
           color=mix(deep*.72,mirror*vec3(.54,.67,.79),.56+.39*f);
           float glitter=pow(max(0.,dot(ray,lightDir)),780.);
@@ -65,13 +66,22 @@ export function canal(scene) {
         float crest=smoothstep(.13,.51,wave.y+.23*wave.x);
         color*=1.+nearWater*(wave.y*.54+wave.x*.16);
         color+=nearWater*crest*mix(sky,sun,.25)*(.13+rain*.36);
-        float foam=smoothstep(18.43,19.,abs(p.x)+wave.x*.39);
+        float foam=smoothstep(18.43,19.,abs(ribbon.y-.5)*38.+wave.x*.39);
         color+=vec3(.46,.68,.77)*foam*(.7+wave.y)*(.82-rain*.52);
+        // Project fine longitudinal energy lines onto the water during a sprint.
+        if(power>.001){
+          float range=length(craft-world.xz);
+          vec2 grid=vec2(ribbon.x*5.-time*8.,ribbon.y*16.);
+          vec2 lines=1.-smoothstep(vec2(.01),vec2(.06),abs(fract(grid)-.5));
+          color+=vec3(.04,.81,1.8)*power*(.07*lines.x+.19*lines.y)*exp(-range*.053);
+        }
         gl_FragColor=vec4(color,1.);
       }`,
   }))
   scene.add(surface)
-  return {surface, update(w,t){
+  return {surface, update(w,t,car,g){
+    u.power.value=Math.min(1,Math.max(g.boost,g.turbo)*2)
+    u.craft.value.set(car.x,car.z)
     u.time.value=t
     u.rain.value=w.rain
     u.lightDir.value.set(w.sunX,w.sunY,-1).normalize()
