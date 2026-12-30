@@ -6,7 +6,7 @@ import {colliders,clearance,surfaceFloor} from '../src/pure/collision.js'
 import {trackCoordinates} from '../src/pure/cinematic.js'
 import {biomes,resolvePalette} from '../src/pure/biomes.js'
 
-export async function controls({send,evaluate,configure,metrics,hero}){
+export async function controls({send,evaluate,configure,metrics,hero,checkRingUI}){
   const result={passed:0,checks:{},techniques:{}}
   function check(name,ok,details=true){
     console.log(name,details)
@@ -233,7 +233,8 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   })()`)
   const zones=biomes.map(b=>route.filter(r=>r.biome===b.id).length)
   const tiers=['water','bridge','mid','high'].map(t=>route.filter(r=>r.tier===t).length)
-  check('corridor40',route.length===40&&route.every((r,i)=>r.id===i)&&zones.every(n=>n===10)&&tiers.every(n=>n>=4),
+  check('corridor24',route.length===24&&route.every((r,i)=>r.id===i)&&zones.every(n=>n===6)&&
+    zones.reduce((a,b)=>a+b,0)===24&&tiers.every(n=>n>=4),
     {rings:route.length,zones,tiers})
   const idle=await run('c.restart()')
   const cruise=await run('c.teleport({speed:26,alt:54})')
@@ -337,11 +338,53 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   check('pinch',radius(pinched)<radius(rotated)-.5,radius(pinched))
   const shots=['skim','side','hero','aerial','orbit']
   const beginCruise="c.restart();c.setMode('orbit')"
+  const safe=o=>o.cinematic.clearance>=1.5&&o.cinematic.minClearance>=1.5&&o.collision.count===0
+  const quiet=o=>!o.fx.shockActive&&o.fx.shockAge===-1&&o.fx.shockCount===0&&o.fx.streaks===0&&
+    !o.fx.ping.visible&&o.fx.rimFlash===0&&o.fx.exposurePulse===0&&o.burstParticles===0&&o.boost===0
+  const noRings=o=>o.mode==='orbit'&&o.ringsVisible===false&&o.radarRingsVisible===false&&
+    o.ringHudVisible===false&&o.combo===0&&o.comboTimer===0&&quiet(o)
+  const pristine=o=>o.ringsPassed===0&&o.score===0&&o.ringIndex===0&&o.lapCount===1&&
+    o.turboCharge===0&&o.armed.length===24&&o.armed.every(Boolean)
+  const startFilm=await run(beginCruise)
+  await checkRingUI(startFilm)
+  const touring=await advance(16)
+  const filmUI=await checkRingUI(touring)
+  const readRadar=()=>evaluate(`(()=>{
+    const c=document.querySelector('#radar')
+    const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+    let drawn=0,gold=0
+    for(let i=0;i<pixels.length;i+=4){
+      if(pixels[i+3]>0)drawn++
+      if(pixels[i]>240&&pixels[i+1]>175&&pixels[i+2]<150&&pixels[i+3]>80)gold++
+    }
+    return {drawn,gold}
+  })()`)
+  const radarPixels=await readRadar()
+  check('cruiseNoRings',noRings(startFilm)&&noRings(touring)&&pristine(touring)&&safe(touring)&&
+    touring.s>route[2].s&&filmUI.width===136&&radarPixels.drawn>0&&radarPixels.gold===0,
+    {s:touring.s,score:touring.score,ui:filmUI,radarPixels})
+  const back=await run("c.setMode('drive')")
+  const driveUI=await checkRingUI(back)
+  assert.ok((await readRadar()).gold>0)
+  const restoredHit=await run(`const r=c.state().nextRing
+    c.teleport({s:r.s-.5,lateral:r.lateral,alt:r.alt,speed:30});c.advance(.1)`)
+  await checkRingUI(restoredHit)
+  const clean=await run("c.setMode('orbit')")
+  await checkRingUI(clean)
+  const again=await run("c.advance(7);c.setMode('drive')")
+  await checkRingUI(again)
+  const savedProgress=o=>o.score===100&&o.ringsPassed===1&&o.lapCount===1&&o.turboCharge===25&&
+    o.armed.every((v,i)=>v===(i!==back.ringIndex))
+  const aimed=o=>o.mode==='drive'&&o.ringIndex===route.find(r=>r.s>o.s).id
+  check('cruiseRestore',aimed(back)&&driveUI.count==='0/24'&&back.ringsPassed===0&&
+    savedProgress(restoredHit)&&restoredHit.combo===1&&restoredHit.fx.shockCount===1&&
+    restoredHit.fx.streaks>0&&restoredHit.fx.ping.visible&&noRings(clean)&&savedProgress(clean)&&
+    aimed(again)&&quiet(again)&&again.combo===0&&savedProgress(again),
+    {next:back.ringIndex,ui:driveUI,score:again.score,streaks:restoredHit.fx.streaks,after:again.ringIndex})
   const initial=await run(beginCruise)
   const film=await advance(6)
-  const safe=o=>o.cinematic.clearance>=1.5&&o.cinematic.minClearance>=1.5&&o.collision.count===0
-  check('cinematic',film.mode==='orbit'&&film.cinematic.active&&film.s>initial.s+140&&
-    film.speed>=28&&film.speed<=46&&film.ringsPassed>=1&&safe(film)&&film.fx.fov===film.fov&&
+  check('cinematic',film.cinematic.active&&film.s>initial.s+140&&film.speed>=28&&film.speed<=46&&
+    noRings(film)&&pristine(film)&&safe(film)&&film.fx.fov===film.fov&&
     !await evaluate('__city.triggerTurbo()'),{s:film.s,speed:film.speed,hits:film.ringsPassed,...film.cinematic})
   let current=film
   const sequence=[film.cinematic.preset]
@@ -374,7 +417,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   const [x,y,z]=clearShot.camera
   const coord=trackCoordinates({x,z})
   const nearest=Math.min(...colliders(cityLayout()).map(b=>clearance({x,y,z},b)))
-  check('cinematicClear',safe(clearShot)&&clearShot.camera.every(Number.isFinite)&&nearest>=2&&
+  check('cinematicClear',safe(clearShot)&&noRings(clearShot)&&clearShot.camera.every(Number.isFinite)&&nearest>=2&&
     Math.abs(nearest-clearShot.cinematic.clearance)<1e-6&&y>=surfaceFloor(coord.s,coord.lateral)+.8,
     {nearest,minimum:clearShot.cinematic.minClearance,point:clearShot.camera,collisions:clearShot.collision.count})
   const fixed=await run("c.setShot('side');c.setShot('invalid')")
@@ -447,7 +490,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
     const r=c.state().nextRing
     c.teleport({s:r.s-4,lateral:r.lateral,alt:r.alt,speed:25});c.advance(.32)
   }`)
-  check('lap',s.lapCount===2&&s.score===82000&&s.records.laps===1&&s.armed.every(Boolean)&&
+  check('lap',s.lapCount===2&&s.score===30000&&s.records.laps===1&&s.armed.every(Boolean)&&
     await evaluate("!document.querySelector('#toast').hidden"),s.records)
   await click('#toast button')
   check('toastRestart',(await state()).score===0)
@@ -460,7 +503,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   }
   check('reload',await evaluate("!window.beforeCityReload&&!!window.__city"))
   const restored=await state()
-  check('persistence',restored.records.bestLapMs===s.records.bestLapMs&&restored.records.highScore===82000&&restored.audio.muted)
+  check('persistence',restored.records.bestLapMs===s.records.bestLapMs&&restored.records.highScore===30000&&restored.audio.muted)
   await click('#menu')
   const reloadedUI=await readSliders()
   await click('#sound')
@@ -472,8 +515,10 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   const restoredNodes=(await state()).audio
   check('volumeNodesAfterReload',restoredNodes.unlocked&&sameMix(restoredNodes.liveGains,busGains('all',values)),restoredNodes.liveGains)
   const full=await run(beginCruise+';c.advance(126)')
-  check('cinematicLap',full.mode==='orbit'&&full.lapCount===2&&full.score===82000&&full.armed.every(Boolean)&&
-    full.cinematic.cycles>=10&&safe(full),{score:full.score,lapTime:full.lastLap,collisions:full.collision.count,
+  const wrapped=await advance(2)
+  assert.ok(wrapped.s<route[0].s&&safe(wrapped)&&pristine(wrapped)&&noRings(wrapped))
+  check('cinematicLap',noRings(full)&&pristine(full)&&full.cinematic.cycles>=10&&safe(full)&&full.s>route.at(-1).s,
+    {s:full.s,score:full.score,hits:full.ringsPassed,lapCount:full.lapCount,lapTime:full.lastLap,collisions:full.collision.count,
       minimum:full.cinematic.minClearance,cycles:full.cinematic.cycles})
   console.log('Controls passed',result.passed)
   return result

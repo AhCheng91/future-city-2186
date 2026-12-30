@@ -13,7 +13,7 @@ export function radar(){
   })
   const dots=rings.map(r=>radarPoint(r.s,r.lateral,size))
   let prev=-1
-  return (car,game,t,force)=>{
+  return (car,game,t,force,showRings=true)=>{
     if(!force&&t-prev<.09)return
     prev=t
     const px=Math.round(size*Math.min(2,devicePixelRatio))
@@ -32,15 +32,17 @@ export function radar(){
       ctx.strokeStyle='#00091caa';ctx.lineWidth=5;ctx.stroke(path)
       ctx.strokeStyle=biomes[i].color;ctx.lineWidth=2;ctx.stroke(path)
     })
-    dots.forEach((p,i)=>{
-      const ahead=(i-game.ringIndex+dots.length)%dots.length
-      if(!ahead)return
-      if(ahead<=6&&game.armed[i])circle(p,.77,ahead<4?'#fff':'#abffff')
-      else circle(p,.57,game.armed[i]?'#e0f9ff61':'#354d7052')
-    })
-    const target=dots[game.ringIndex]
-    ctx.lineWidth=1.4
-    circle(target,3.7+2*(t%1),'#ffdc82aa',false);circle(target,2.4,'#ffca42')
+    if(showRings){
+      dots.forEach((p,i)=>{
+        const ahead=(i-game.ringIndex+dots.length)%dots.length
+        if(!ahead)return
+        if(ahead<=6&&game.armed[i])circle(p,.77,ahead<4?'#fff':'#abffff')
+        else circle(p,.57,game.armed[i]?'#e0f9ff61':'#354d7052')
+      })
+      const target=dots[game.ringIndex]
+      ctx.lineWidth=1.4
+      circle(target,3.7+2*(t%1),'#ffdc82aa',false);circle(target,2.4,'#ffca42')
+    }
     const p=radarProject(car.x,car.z,bounds,size)
     ctx.translate(p.x,p.y);ctx.rotate(radarRingAngle(car))
     ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(3.6,4);ctx.lineTo(0,2.6);ctx.lineTo(-3.6,4);ctx.closePath()

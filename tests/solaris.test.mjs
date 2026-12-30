@@ -26,7 +26,7 @@ test('集热塔均在走廊外，84 面定日镜避开塔座',()=>{
     }
   }
 })
-test('五座拱架与十二座巨塔的包围盒均避开 40 环',()=>{
+test('五座拱架与十二座巨塔的包围盒均避开 24 环',()=>{
   assert.equal(gantries.length,5)
   assert.ok(GANTRY_BOTTOM>=62)
   const boxes=collectorSpires.map(t=>obb('spire',t.s,t.lateral,2*t.halfWidth,2*t.halfDepth,0,t.height))
@@ -34,7 +34,7 @@ test('五座拱架与十二座巨塔的包围盒均避开 40 环',()=>{
     assert.ok(g.bottom>=62&&g.span>=80&&g.span<=120)
     boxes.push(obb('gantry',g.s,0,g.span,14,g.bottom,95))
   }
-  assert.equal(rings.length,40)
+  assert.equal(rings.length,24)
   for(const r of rings)for(const b of boxes){
     assert.ok(clearance(point(r.s,r.lateral,r.alt),b)>=12)
   }

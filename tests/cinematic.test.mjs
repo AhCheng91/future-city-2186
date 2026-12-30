@@ -6,7 +6,7 @@ import {PRESETS,BLEND_TIME,createDirector,stepDirector,holdDirector,nextShot,set
 import {cityLayout} from '../src/pure/cityLayout.js'
 import {point,L,deltaS} from '../src/pure/circuit.js'
 import {colliders,clearance,collision,contact,surfaceFloor,obb} from '../src/pure/collision.js'
-import {rings,race,tickRace,checkRings} from '../src/pure/rings.js'
+import {rings,race,tickRace} from '../src/pure/rings.js'
 
 const boxes=colliders(cityLayout()),dt=1/60
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' ≈ '+b)
@@ -88,7 +88,8 @@ test('相同步序复现导演状态，长步跨多个机位不丢时间',()=>{
   stepDirector(d,58*2+.5)
   assert.equal(d.cycles,10);assert.equal(d.index,0);near(d.elapsed,.5)
 })
-test('闭合航迹逐环精确插值，接缝两侧一阶连续',()=>{
+test('闭合航迹精确插值 24 环，接缝两侧一阶连续',()=>{
+  assert.equal(rings.length,24)
   for(const r of rings)assert.deepEqual(flightPath(r.s),{lateral:r.lateral,alt:r.alt})
   assert.deepEqual(flightPath(0),flightPath(L))
   for(const key of ['alt','lateral']){
@@ -137,9 +138,9 @@ test('高空驾驶在廊桥前交接，来不及下潜时先过桥再汇入航�
     }
   }
 })
-test('60 Hz 实际物理跑完全圈，40/40 环、82,000 分、零碰撞，镜头逐帧安全',()=>{
+test('60 Hz 实际物理跑完 24 环全圈，零碰撞，巡航不结算，镜头逐帧安全',()=>{
   const car={...flight(0),travel:0,lateral:0,alt:6.5,roll:0,pitch:0,power:0,heading:0}
-  const g=race(),physics=collision(boxes),hits=[],d=createDirector(),rig=createRig()
+  const g=race(),physics=collision(boxes),d=createDirector(),rig=createRig()
   let time=0
   while(car.travel<L){
     const prev={...car},last=rig.position
@@ -147,12 +148,6 @@ test('60 Hz 实际物理跑完全圈，40/40 环、82,000 分、零碰撞，镜�
     assert.ok(time<160)
     tickRace(g,dt)
     assert.equal(stepCruise(car,physics,time,dt,g.boost),0)
-    checkRings(g,prev,car,event=>{
-      assert.ok(event.hit)
-      hits.push(event.ring.id)
-      car.speed=cruiseSpeed(time,g.boost)
-      assert.equal(g.boost,2)
-    })
     assert.ok(Object.values(car).every(Number.isFinite))
     assert.ok(car.speed>=28&&car.speed<=46)
     if(prev.speed)assert.ok(Math.abs(prev.speed-car.speed)<.25)
@@ -161,12 +156,13 @@ test('60 Hz 实际物理跑完全圈，40/40 环、82,000 分、零碰撞，镜�
     stepDirector(d,dt)
     stepCamera(rig,d,car,boxes,{},dt)
     assert.ok(rig.clearance>=2&&Number.isFinite(rig.fov))
+    for(const v of [d,rig.pose,rig.position,rig.look,rig.offset])assert.ok(Object.values(v).every(Number.isFinite))
     const p=rig.position,q=trackCoordinates(p)
     assert.ok(p.y>=surfaceFloor(q.s,q.lateral)+.8)
     if(last)assert.ok(Math.hypot(p.x-last.x,p.y-last.y,p.z-last.z)<1.2)
   }
-  assert.deepEqual(hits,rings.map(r=>r.id))
-  assert.equal(g.lapCount,2);assert.equal(g.score,82000)
+  assert.ok(g.ringsPassed===0&&g.score===0&&g.ringIndex===0&&g.armed.every(Boolean))
+  assert.deepEqual(g,{...race(),lapTime:time})
   assert.equal(physics.stats.count,0)
   assert.ok(rig.minClearance>=2&&d.cycles>=10)
 })

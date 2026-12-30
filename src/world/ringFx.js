@@ -149,7 +149,8 @@ export function ringEffects(scene){
     if(n)mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
   }
   function reset(){
-    combo=live=cursor=0;last=age=-1
+    combo=live=cursor=color=0;last=age=-1
+    upload(shock,0);upload(streaks,0)
     stepShock(pool,SHOCK_LIFE);pool.next=0
     for(const v of particles)v.life=0
   }

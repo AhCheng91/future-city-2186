@@ -90,7 +90,13 @@ export function gates(scene){
   function fire(r,car,combo){
     effects.fire(r,centers[r.id],car.speed,combo,colors[r.tier])
   }
-  function draw(g,t,density){
+  // The main and mirrored cameras share these scene objects.
+  function setVisible(visible){
+    mesh.visible=marker.visible=visible
+  }
+  function draw(g,t,density,visible=true){
+    setVisible(visible)
+    if(!visible)return
     time.value=t;fog.value=density;wave.value=g.wave
     for(let i=0;i<n;i++)status.setXY(i,g.ringIndex===i?2:+g.armed[i],effects.last===i?effects.flash:0)
     status.needsUpdate=true
@@ -98,6 +104,7 @@ export function gates(scene){
     marker.position.set(p.x,p.y+11.8+.31*Math.sin(t*4),p.z)
     effects.draw()
   }
-  return {fire,draw,step:effects.step,reset:effects.reset,state:effects.state,
+  return {fire,draw,setVisible,get visible(){return mesh.visible&&marker.visible},
+    step:effects.step,reset:effects.reset,state:effects.state,
     get count(){return effects.count},get color(){return effects.color}}
 }

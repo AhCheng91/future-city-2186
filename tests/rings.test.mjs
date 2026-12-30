@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {race,rings,RING_COUNT,RING_SPACING,RING_HIT_RADIUS,ringMagnet,MAGNET_RANGE,MAGNET_PULL,ringGuide,crossing,tickRace,checkRings,pass,nextIndex} from '../src/pure/rings.js'
+import {race,rings,RING_COUNT,RING_SPACING,RING_PHASE,RING_HIT_RADIUS,ringMagnet,MAGNET_RANGE,MAGNET_PULL,ringGuide,crossing,tickRace,checkRings,pass,nextIndex} from '../src/pure/rings.js'
 import {canTurbo,accelerate,triggerTurbo,reward} from '../src/pure/turbo.js'
 import {wrapS,L,point} from '../src/pure/circuit.js'
 import {colliders,clearance,contact} from '../src/pure/collision.js'
@@ -11,22 +11,24 @@ import {biomes,biomeAt} from '../src/pure/biomes.js'
 const layout=cityLayout(),boxes=colliders(layout),r=rings[0]
 const car=(s=0,lateral=0,alt=4)=>({s:wrapS(s),travel:s,lateral,alt,speed:30})
 const gaps=rings.map((r,i)=>({a:r,b:rings[(i+1)%rings.length]}))
-test('40 环等距网格含末环到首环',()=>{
-  assert.equal(rings.length,40)
+test('24 环等距网格含末环到首环',()=>{
+  assert.equal(rings.length,24)
   assert.equal(RING_COUNT,rings.length)
   assert.equal(RING_SPACING,L/rings.length)
+  assert.equal(RING_PHASE,60)
   const distances=gaps.map(({a,b},i)=>{
+    assert.equal(a.s,wrapS(RING_PHASE+i*RING_SPACING))
     assert.equal(a.id,i);assert.ok(i===rings.length-1||b.s>a.s)
     const gap=wrapS(b.s-a.s)
-    assert.ok(gap>=105&&gap<=115)
+    assert.ok(gap>=175&&gap<=190)
     assert.ok(Math.abs(gap-RING_SPACING)<1e-8)
     return gap
   })
   assert.ok(Math.max(...distances)-Math.min(...distances)<1e-6)
 })
-test('四生态分布完整，每区恰好 10 环',()=>{
+test('四生态分布完整，每区恰好 6 环',()=>{
   const counts=biomes.map(b=>rings.filter(r=>r.biome===b.id).length)
-  assert.ok(counts.length===4&&counts.every(n=>n===10))
+  assert.ok(counts.length===4&&counts.every(n=>n===6))
   assert.equal(counts.reduce((a,b)=>a+b),rings.length)
 })
 for(const [tier,min,max] of [['water',3.5,5.2],['bridge',5.2,9.5],['mid',9.5,32],['high',32,54]]){
@@ -58,11 +60,14 @@ test('光圈与分区、视觉半径对应',()=>{
 test('每座桥下的光圈净空',()=>{
   for(const b of layout.bridges){
     for(const r of rings.filter(r=>Math.abs(r.s-b.s)<=16.4))assert.ok(r.alt+9<=b.base)
-    const {a,b:next}=gaps.find(({a,b:next})=>a.s<=b.s&&next.s>=b.s)
     const deck=boxes.find(v=>v.kind==='deck'&&v.s===b.s)
-    for(const ring of rings.filter(r=>Math.abs(r.s-b.s)<=deck.hd))assert.ok(ring.alt+12<=b.base)
-    // A linear span reaches its highest point at one of the two edges.
-    for(const s of [b.s-deck.hd,b.s,b.s+deck.hd]){
+    // Also check a full deck depth on either side of the bridge center.
+    const under=rings.filter(r=>Math.abs(r.s-b.s)<=2*deck.hd)
+    assert.ok(under.length>0)
+    for(const ring of under)assert.ok(ring.alt+12<=b.base)
+    // A ring inside the span can split it into two different linear segments.
+    for(const s of [b.s-2*deck.hd,b.s-deck.hd,b.s,b.s+deck.hd,b.s+2*deck.hd]){
+      const {a,b:next}=gaps.find(({a,b})=>a.s<=s&&s<=b.s)
       assert.ok(a.s<=s&&s<=next.s)
       const t=(s-a.s)/(next.s-a.s)
       assert.ok(a.alt*(1-t)+next.alt*t+9<=b.base)
@@ -123,9 +128,9 @@ test('错过不扣分，前进一环并断连',()=>{
 test('结束计圈、重装、保留积分',()=>{
   const g=race()
   for(const ring of rings){tickRace(g,4);pass(g,car(),ring,true)}
-  assert.equal(g.score,82000);assert.equal(g.lapCount,2);assert.equal(g.lastLap,4*rings.length)
+  assert.equal(g.score,30000);assert.equal(g.lapCount,2);assert.equal(g.lastLap,4*rings.length)
   assert.equal(g.combo+g.ringIndex+g.ringsPassed+g.lapTime,0);assert.ok(g.armed.every(Boolean))
-  pass(g,car(),r,true);assert.equal(g.score,82100)
+  pass(g,car(),r,true);assert.equal(g.score,30100)
 })
 test('跨圈方向指示向左上',()=>{
   const v=ringGuide(car(L-12,2,2),r)
@@ -169,7 +174,7 @@ test('两种冲击视场以涡轮优先',()=>{
   assert.equal(chaseFov(60,0,1),86)
   assert.ok(chaseFov(200,2,2)===86&&chaseFov(-9,-1,-1)>=56)
 })
-test('沿 40 个环心插值，全圈每米净空可穿行',()=>{
+test('沿 24 个环心插值，全圈每米净空可穿行',()=>{
   for(const {a,b} of gaps){
     const length=wrapS(b.s-a.s)
     for(let i=0;i<length;i++){
@@ -179,7 +184,7 @@ test('沿 40 个环心插值，全圈每米净空可穿行',()=>{
     }
   }
 })
-test('无放置连续跑两圈，仅末环重装并累计 164,000 分',()=>{
+test('无放置连续跑两圈，仅末环重装并累计 60,000 分',()=>{
   const g=race()
   // Interpolate between the physical ring centers at 22 m/s.
   const trace=s=>{
@@ -196,11 +201,11 @@ test('无放置连续跑两圈，仅末环重装并累计 164,000 分',()=>{
     prev=c
   }
   assert.equal(laps.length,2);assert.ok(Math.abs(laps[1]-L/22)<1/60)
-  assert.equal(g.lapCount,3);assert.equal(g.score,164000)
+  assert.equal(g.lapCount,3);assert.equal(g.score,60000)
 })
 
 for(const [speed,dt] of [[72,.1],[96,.1],[120,.1],[100,.4],[120,.5],[100,.8]]){
-  test(speed+' m/s · 每步 '+(speed*dt).toFixed(1)+' 米连续扫掠含接缝，40/40',()=>{
+  test(speed+' m/s · 每步 '+(speed*dt).toFixed(1)+' 米连续扫掠含接缝，24/24',()=>{
     const g=race(),hits=[]
     function trace(s){
       const {a,b}=gaps.find(({a,b})=>wrapS(s-a.s)<wrapS(b.s-a.s))
@@ -216,7 +221,7 @@ for(const [speed,dt] of [[72,.1],[96,.1],[120,.1],[100,.4],[120,.5],[100,.8]]){
       prev=c
     }
     assert.deepEqual(hits,rings.map(r=>r.id))
-    assert.equal(g.lapCount,2);assert.equal(g.score,82000)
+    assert.equal(g.lapCount,2);assert.equal(g.score,30000)
     assert.ok(g.lastLap>0&&g.armed.every(Boolean))
   })
 }

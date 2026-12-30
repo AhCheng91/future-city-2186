@@ -48,12 +48,12 @@ test('版本号与测试脚本',()=>{
   const pkg=JSON.parse(read('package.json'))
   const lock=JSON.parse(read('package-lock.json'))
   assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version)
-  assert.equal(pkg.version,'3.2.1');assert.equal(pkg.scripts.test,'node --test tests/*.test.mjs')
+  assert.equal(pkg.version,'3.2.2');assert.equal(pkg.scripts.test,'node --test tests/*.test.mjs')
 })
 test('三种天气、飞行与壁纸按钮',()=>{
   const s=read('index.html')
   for(const t of ['晴晨','雾霭黄昏','霓虹雨夜','▲ 上升','▼ 下降','⚡ 冲刺','↻ 重开','巡航','拖动调整视角 · 双指缩放 · 轻点切机位','👁','♪'])assert.ok(s.includes(t))
-  assert.ok(s.includes('<b id="passed">0/40</b>'))
+  assert.ok(s.includes('<b id="passed">0/24</b>'))
   assert.match(s,/id="fps">--/);assert.doesNotMatch(s,/<audio/i)
 })
 test('音频与持久存储',()=>{
@@ -94,20 +94,23 @@ test('连击提示初始隐藏，双激波与流光各使用一批实例',()=>{
   assert.equal(read('src/world/ringFx.js').match(/new T\.InstancedMesh/g).length,2)
   assert.equal(read('src/world/rings.js').match(/new T\.InstancedMesh/g).length,1)
 })
-test('v3.2.1 六张截图、特效时序、预算与完整浏览器验收',async()=>{
+test('v3.2.2 六张截图、特效时序、预算与完整浏览器验收',async()=>{
   await import('../scripts/verify.mjs')
   const {controls,screenshots}=JSON.parse(read('screenshots/report.json'))
-  assert.ok(controls.passed>=105&&controls.passed===Object.keys(controls.checks).length)
+  assert.ok(controls.passed>=107&&controls.passed===Object.keys(controls.checks).length)
   assert.deepEqual(screenshots.map(s=>s.file),[
-    '01-mobile-corridor-neon-v321.png','02-mobile-turbo-afterburner-v321.png','03-mobile-ring-shockwave-v321.png',
-    '04-mobile-corridor-solaris-v321.png','05-mobile-cinematic-roam-v321.png','06-desktop-corridor-v321.png'
+    '01-mobile-drive-neon-24rings-v322.png','02-mobile-cruise-norings-v322.png','03-mobile-cruise-solaris-v322.png',
+    '04-mobile-turbo-afterburner-v322.png','05-mobile-ring-shockwave-v322.png','06-desktop-corridor-v322.png'
   ])
   assert.ok(screenshots.every(s=>!s.drawerOpen&&s.triangles<=380000))
   assert.equal(screenshots[0].biome,'neon')
-  assert.equal(screenshots[1].fx.afterburnerLength,3)
-  assert.equal(screenshots[2].fx.pingVisible,true)
-  assert.equal(screenshots[3].biome,'solaris')
-  assert.equal(screenshots[4].mode,'orbit')
+  assert.equal(screenshots[3].fx.afterburnerLength,3)
+  assert.equal(screenshots[4].fx.pingVisible,true)
+  assert.equal(screenshots[2].biome,'solaris')
+  for(const shot of screenshots.slice(1,3)){
+    assert.equal(shot.mode,'orbit')
+    assert.deepEqual(shot.rings,{visible:false,radar:false,hud:false})
+  }
   const desktop=screenshots[5]
   assert.deepEqual([desktop.width,desktop.height],[1280,720])
 })

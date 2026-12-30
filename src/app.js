@@ -4,7 +4,7 @@ import { createFlags } from './pure/flags.js'
 import { weather, defaultWeather } from './pure/weather.js'
 import { tiers, resolvePixelRatio } from './pure/quality.js'
 import { damp, chaseFov, spherical } from './pure/camera.js'
-import {PRESETS,createDirector,stepDirector,nextShot,setShot,createRig,stepCamera,cruiseSpeed,stepCruise} from './pure/cinematic.js'
+import {PRESETS,createDirector,stepDirector,nextShot,setShot,createRig,stepCamera,stepCruise} from './pure/cinematic.js'
 import {afterburnerState,speedLineIntensity} from './pure/afterburner.js'
 import { createSky } from './world/sky.js'
 import { materials } from './world/textures.js'
@@ -81,8 +81,6 @@ export function App(capture){
   }
   function onPass(event){
     if(event.hit){
-      // Cruise uses the two-second boost envelope instead of an instantaneous speed jump.
-      if(mode==='orbit')car.speed=cruiseSpeed(cruiseTime,game.boost)
       energy.fire(event.ring,car,event.combo)
       audio.chime(event.combo)
     }
@@ -92,18 +90,21 @@ export function App(capture){
     }
   }
   function simulate(dt){
-    clock+=dt;energy.step(dt)
+    clock+=dt
     const cruising=mode==='orbit'
     prior.travel=car.travel;prior.s=car.s;prior.alt=car.alt;prior.lateral=car.lateral
     tickRace(game,dt)
     if(cruising)cruiseTime+=dt
+    else energy.step(dt)
     const impact=cruising?stepCruise(car,drive.physics,cruiseTime,dt,game.boost):drive.step(dt,clock,game)
     const biome=biomeAt(car.s)
     if(biome!==biomeAt(prior.s))meter.enter(biome.name,clock)
     if(impact)audio.thud(impact)
-    const next=rings[game.ringIndex]
-    if(!cruising&&game.armed[next.id]&&car.travel>prior.travel&&ringMagnet(car,next,dt))drive.position()
-    checkRings(game,prior,car,onPass)
+    if(!cruising){
+      const next=rings[game.ringIndex]
+      if(game.armed[next.id]&&car.travel>prior.travel&&ringMagnet(car,next,dt))drive.position()
+      checkRings(game,prior,car,onPass)
+    }
     spray.step(dt,car)
     followAlt=damp(followAlt,car.alt,16,dt)
     if(cruising){
@@ -213,7 +214,7 @@ export function App(capture){
   function refresh(){
     if(!locked||dirtyPose)updateCamera(0)
     audio.update(car,game,climate,sampleBiome(car.s))
-    meter.update(car,game,clock,true,energy.state().ping);dirty=true
+    meter.update(car,game,clock,true,energy.state().ping,mode==='drive');dirty=true
   }
   function frame(now,once=false){
     const elapsed=last?Math.max(0,(now-last)*.001):0
@@ -232,14 +233,14 @@ export function App(capture){
     fog(w,effective.atmosphere)
     city(w,clock,car,game);vehicles(w,clock);player.update(car,clock,exhaust(),energy.color,effects.rimFlash)
     water.update(w,clock,car,game);shafts(w,clock,effective.volumetric);drops.update(w,clock,tiers[quality].rain)
-    energy.draw(game,clock,effective.atmosphere?w.density:0)
+    energy.draw(game,clock,effective.atmosphere?w.density:0,mode==='drive')
     spray.draw(size.y)
     audio.update(car,game,climate,sampleBiome(car.s))
     renderer.info.reset()
     mirror.render(camera,effective.planarReflection)
     post.render(world,effective.dof,camera.position.distanceTo(player.root.position),car.speed,mode==='orbit',clock,speedLine)
     meter.render(once||paused?0:elapsed,renderer.info.render,dirty||once)
-    if(!hudHidden)meter.update(car,game,clock,dirty||once,effects.ping)
+    if(!hudHidden)meter.update(car,game,clock,dirty||once,effects.ping,mode==='drive')
     dirty=false
   }
   let locked=false,dirtyPose=false
@@ -259,12 +260,13 @@ export function App(capture){
       drawerOpen,...meter.stats,speed:car.speed,paused, fov:camera.fov,roll:car.roll,x:car.x,z:car.z,
       camera:camera.position.toArray(),time:clock,dpr:renderer.getPixelRatio(),
       ...game,armed:game.armed.slice(),circuitLength:L,...environment(),s:car.s,lateral:car.lateral,alt:car.alt,altitude:car.alt,vy:car.vy,pitch:car.pitch,
+      ringsVisible:mode==='drive'&&energy.visible,radarRingsVisible:mode==='drive',ringHudVisible:mode==='drive',
       ringsTotal:rings.length,nextRing:rings[game.ringIndex],nextRingDistance:ringGuide(car,rings[game.ringIndex]).distance,
       fx:fxState(),collision:{...drive.physics.stats},wakeParticles:spray.count,burstParticles:energy.count,axes:{...drive.axes},
       hudHidden,audio:audio.state(),records:{...records}}),
     teleport(params){
       drive.place(params);meter.dismiss();spray.reset()
-      if(params.s!=null)game.ringIndex=nextIndex(car.s)
+      if(mode==='drive'&&params.s!=null)game.ringIndex=nextIndex(car.s)
       if(mode==='orbit')aim()
       followAlt=car.alt;driveFov=chaseFov(car.speed,game.boost,game.turbo);speedLine=lineTarget()
       dirtyPose=true;refresh()
@@ -303,8 +305,12 @@ export function App(capture){
       locked=false;pose=null
       if(id!==mode){
         mode=id
+        energy.reset()
+        energy.setVisible(mode==='drive')
         drive.enable(mode==='drive');orbit.enable(mode==='orbit')
         if(mode==='orbit'){
+          game.combo=game.comboTimer=game.boost=game.wave=0
+          speedLine=lineTarget()
           drive.physics.reset()
           moving=1;cruiseTime=0;rig=createRig()
           Object.assign(director,createDirector())
@@ -316,7 +322,10 @@ export function App(capture){
             director.blend=0
           }
           aim()
-        }else transition()
+        }else{
+          game.ringIndex=nextIndex(car.s)
+          transition()
+        }
       }
       sync();refresh()
     },

@@ -15,6 +15,7 @@ export function bars(api) {
     icon.setAttribute('aria-label','♪ '+modeLabel(id))
     icon.setAttribute('aria-pressed',id!=='mute')
     mode(m);weather(w)
+    document.querySelector('#raceHud').hidden=m!=='drive'
     document.querySelector('#joystick').hidden=m!=='drive'
     document.querySelector('#telemetry').hidden=m!=='drive'
     document.querySelector('#orbitHint').hidden=m==='drive'

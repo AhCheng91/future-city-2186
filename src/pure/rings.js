@@ -3,15 +3,15 @@ import {wrapS,deltaS,point,L} from './circuit.js'
 import {biomeAt} from './biomes.js'
 import {reward} from './turbo.js'
 export const RING_HIT_RADIUS=10.5,MAGNET_RANGE=14.5,MAGNET_PULL=8
-export const RING_COUNT=40,RING_SPACING=L/RING_COUNT,RING_PHASE=60
-// Two shallow crests put the troughs under the decks. Four longer waves
-// join them at rest at ring 7 and again at the circuit seam.
+export const RING_COUNT=24,RING_SPACING=L/RING_COUNT,RING_PHASE=60
+// Two shallow crests return to water level under the decks at rings 2 and 4.
+// Three longer swells meet the bridge section and the seam with zero slope.
 export const rings=Array.from({length:RING_COUNT},(_,id)=>{
-  const s=RING_PHASE+id*RING_SPACING
+  const s=wrapS(RING_PHASE+id*RING_SPACING)
   const angle=2*Math.PI*id/RING_COUNT
-  const alt=4+(id<7 ? 16*Math.sin(Math.PI*id/3.5)**2
-    : 49*Math.abs(Math.sin(4*Math.PI*(id-7)/(RING_COUNT-7)))**2.3)
-  const lateral=8*Math.sin(4*angle)+1.5*Math.sin(7*angle)
+  const alt=4+(id<4 ? 10*Math.sin(Math.PI*id/2)**2
+    : 49*Math.abs(Math.sin(3*Math.PI*(id-4)/(RING_COUNT-4)))**3)
+  const lateral=7*Math.sin(3*angle)+2*Math.sin(5*angle)
   return Object.freeze({id,s,lateral,alt,radius:7,hitRadius:RING_HIT_RADIUS,
     biome:biomeAt(s).id,tier:alt<=5.2?'water':alt<=9.5?'bridge':alt<=32?'mid':'high'})
 })

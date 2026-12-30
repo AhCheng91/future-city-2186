@@ -79,16 +79,41 @@ async function evaluate(expression){
 const metrics=(mobile,width=390,height=844)=>send('Emulation.setDeviceMetricsOverride',mobile?
   {width,height,deviceScaleFactor:2,mobile:true}:{width:1280,height:720,deviceScaleFactor:1,mobile:false})
 const configure=async code=>evaluate(`(async()=>{const c=window.__city;c.pause(true);${code};await c.renderOnce();return c.state()})()`)
+// Sample the live controls even when capture mode has paused the render loop.
+async function checkRingUI(state){
+  const driving=state.mode==='drive'
+  const ui=await evaluate(`(()=>{
+    const el=id=>document.getElementById(id)
+    const visible=id=>el(id).getClientRects().length>0&&getComputedStyle(el(id)).visibility==='visible'
+    const radar=el('radar')
+    return {passed:visible('passed'),combo:visible('combo'),timer:visible('timer'),fps:visible('fps'),
+      ping:visible('comboPing'),count:el('passed').textContent,multiplier:el('combo').textContent,
+      radar:visible('radar'),width:radar.width}
+  })()`)
+  assert.equal(ui.passed,driving)
+  assert.equal(ui.combo,driving)
+  assert.ok(ui.fps&&ui.timer&&ui.radar)
+  assert.equal(ui.count,state.ringsPassed+'/24')
+  assert.equal(ui.multiplier,'×'+state.combo)
+  assert.equal(ui.ping,state.fx.ping.visible)
+  assert.equal(state.ringsVisible,driving)
+  assert.equal(state.radarRingsVisible,driving)
+  assert.equal(state.ringHudVisible,driving)
+  return ui
+}
 async function photo(name,code=''){
   const state=await configure(code)
   const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true})
   const png=Buffer.from(data,'base64')
   const file=name+'.png', width=png.readUInt32BE(16),height=png.readUInt32BE(20)
   const {drawCalls,triangles,mode,weather,quality,effective,time}=state
+  const {ringsVisible,radarRingsVisible,ringHudVisible}=state
+  const rings={visible:ringsVisible,radar:radarRingsVisible,hud:ringHudVisible}
+  const ui=await checkRingUI(state)
   const {s,lateral,speed,altitude,ringIndex,ringsPassed,nextRingDistance,combo,score,boost,turbo,turboCharge,
     biome,biomeName,biomeFrom,biomeTo,biomeMix,district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov}=state
-  const {afterburner,speedLine,shockAge,shockActive,shockWaves,streaks,rimFlash,ping,exposurePulse}=state.fx
-  const fx={afterburnerLength:afterburner.lengthScale,fov,speedLine,shockAge,shockActive,shockWaves,streaks,
+  const {afterburner,speedLine,shockAge,shockActive,shockCount,shockWaves,streaks,rimFlash,ping,exposurePulse}=state.fx
+  const fx={afterburnerLength:afterburner.lengthScale,fov,speedLine,shockAge,shockActive,shockCount,shockWaves,streaks,
     rimFlash,pingVisible:ping.visible,turbo,boost,exposurePulse}
   assert.equal(state.fx.fov,fov)
   assert.equal(state.fx.boost,boost)
@@ -97,8 +122,13 @@ async function photo(name,code=''){
   assert.ok(speedLine>=0&&speedLine<=1)
   assert.ok(!hudHidden&&weather==='morning'&&quality==='balanced'&&Object.values(effective).every(Boolean))
   let cinematic
-  if(name.startsWith('05')){
-    assert.equal(mode,'orbit')
+  const cruising=name.includes('cruise')
+  assert.equal(mode,cruising?'orbit':'drive')
+  if(cruising){
+    assert.ok(!shockActive&&shockAge===-1&&shockCount===0&&streaks===0&&!ping.visible)
+    assert.ok(!rimFlash&&!exposurePulse&&!burstParticles&&!boost&&!combo&&!score&&!ringsPassed)
+    assert.equal(ui.width,136)
+    assert.equal(state.collision.count,0)
     assert.ok(state.cinematic?.active&&state.cinematic.clearance>=1.5)
     const {preset,index,elapsed,blend,clearance}=state.cinematic
     assert.ok(Number.isInteger(index)&&index>=0&&index<5)
@@ -110,7 +140,7 @@ async function photo(name,code=''){
   report.screenshots.push({file,width,height,fx,cinematic,stats,drawCalls,triangles,mode,weather,quality,effective,time,
     s,lateral,speed,altitude,ringIndex,ringsPassed,nextRingDistance,combo,score,boost,turbo,turboCharge,
     biome,biomeName,biomeFrom,biomeTo,biomeMix,district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov,
-    volumePercent:state.audio.volumePercent})
+    ringsVisible,radarRingsVisible,ringHudVisible,rings,volumePercent:state.audio.volumePercent})
   await writeFile(output+'/'+file,png)
   console.log(file,width,height,drawCalls+' calls',triangles+' tris',Date.now()-start+' ms',fx)
   assert.deepEqual([width,height],name.includes('landscape')?[1688,780]:name.includes('mobile')?[780,1688]:[1280,720])
@@ -119,10 +149,12 @@ async function photo(name,code=''){
   assert.equal(drawerOpen,false)
   if(name.startsWith('01')){
     assert.equal(biome,'neon')
-    assert.ok(s>=150&&s<=1000)
+    assert.ok(s>=150&&s<=1000&&ringsPassed===0)
+    assert.equal(ui.count,'0/24')
   }
-  if(name.startsWith('02'))assert.ok(biome==='neon'&&state.turbo>0&&fx.afterburnerLength===3&&fx.speedLine>.5&&fov>84)
-  if(name.startsWith('03')){
+  if(name.startsWith('02'))assert.equal(biome,'neon')
+  if(name.startsWith('04'))assert.ok(biome==='neon'&&state.turbo>0&&fx.afterburnerLength===3&&fx.speedLine>.5&&fov>84)
+  if(name.startsWith('05')){
     assert.ok(fx.shockActive&&fx.shockAge>=.08&&fx.shockAge<=.16&&fx.shockWaves===2&&fx.streaks>0)
     assert.ok(fx.rimFlash>0&&fx.pingVisible&&await evaluate("!document.querySelector('#comboPing').hidden"))
   }
@@ -166,26 +198,29 @@ try{
   report.renderer=await evaluate(`(()=>{const gl=document.querySelector('canvas').getContext('webgl2');const ext=gl.getExtension('WEBGL_debug_renderer_info');return gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)})()`)
   console.log(report.renderer)
   const initial=await evaluate('__city.state()')
+  assert.equal(initial.ringsTotal,24)
   Object.assign(report,{circuitLength:initial.circuitLength,ringCount:initial.ringsTotal,biomeCount:initial.biomes.length,distinctBiomes:initial.biomes})
   if(!check){
     const pose=(s,alt,speed,lateral=0)=>hero+`;c.teleport({s:${s},alt:${alt},speed:${speed},lateral:${lateral}})`
-    await photo('01-mobile-corridor-neon-v321',pose(685,15.5,32,-4.25))
-    await photo('02-mobile-turbo-afterburner-v321',pose(515,16,68,-1)+
+    await photo('01-mobile-drive-neon-24rings-v322',pose(565,16.5,32,4.6))
+    // Reframe the front shot along the canal, then lift the desert horizon above the gantry.
+    await photo('02-mobile-cruise-norings-v322',hero+`;c.setMode('orbit')
+      c.teleport({s:610,alt:14,lateral:3});c.setShot('hero');c.advance(1.2);c.setOrbit({theta:.29})`)
+    await photo('03-mobile-cruise-solaris-v322',hero+`;c.setMode('orbit')
+      c.teleport({s:2320,alt:23,lateral:-3});c.setShot('orbit');c.advance(6.65);c.setOrbit({phi:.215})`)
+    await photo('04-mobile-turbo-afterburner-v322',pose(490,16,68,-1)+
       ';c.giveTurboCharge(100);c.triggerTurbo();c.advance(.38)')
-    await photo('03-mobile-ring-shockwave-v321',hero+`;c.teleport({s:570})
+    await photo('05-mobile-ring-shockwave-v322',hero+`;c.teleport({s:570})
       const r=c.state().nextRing
       c.teleport({s:r.s-.1,alt:r.alt+5.7,lateral:r.lateral+3.1,speed:12})
       c.advance(.1)`)
-    await photo('04-mobile-corridor-solaris-v321',pose(2541,7.2,30,7.8))
-    await photo('05-mobile-cinematic-roam-v321',hero+`;
-      c.setMode('orbit');c.teleport({s:610,alt:19,lateral:-1});c.setShot('side');c.advance(1.2)`)
     await metrics(false)
-    await photo('06-desktop-corridor-v321',pose(2759,17,34,1))
+    await photo('06-desktop-corridor-v322',pose(2695,33,34,1))
   }
   if(!quick){
     await metrics(true)
     const {controls}=await import('./controls.mjs')
-    report.controls=await controls({send,evaluate,configure,metrics,hero})
+    report.controls=await controls({send,evaluate,configure,metrics,hero,checkRingUI})
   }
   assert.equal(report.issues.length,0)
 }catch(err){

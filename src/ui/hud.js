@@ -22,7 +22,8 @@ export function hud(){
       print('telemetryDetail',fps+' FPS · '+info.calls+' calls · '+Math.round(info.triangles/1000)+'k tris')
     }
   }
-  function update(car,g,time,force,flash){
+  function update(car,g,time,force,flash,showRings=true){
+    if(!showRings)start=null
     ping.hidden=!flash.visible
     if(flash.visible){
       if(number.textContent!==flash.text){
@@ -46,7 +47,7 @@ export function hud(){
     turbo.setAttribute('aria-label','⚡ 冲刺 '+g.turboCharge+'%')
     toast.hidden=!toastVisible(start,time)
     if(!toast.hidden)toast.style.opacity=Math.min(1,(start+2.6-time)/.29)
-    drawRadar(car,g,time,force)
+    drawRadar(car,g,time,force,showRings)
   }
   function complete(e,rec,t){
     start=t
