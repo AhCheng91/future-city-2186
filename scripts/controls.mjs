@@ -213,13 +213,73 @@ export async function controls({send,evaluate,configure,metrics,hero}){
     check(code,s.turbo===2&&s.turboCharge===0)
   }
   await click('#menu');await click('#eye')
-  check('eyeHidden',(await state()).hudHidden&&!(await state()).drawerOpen&&await evaluate(`['header','#joystick','#telemetry','#drawer','#radar','#tools','#toast','#biomeToast'].every(q=>getComputedStyle(document.querySelector(q)).visibility==='hidden')`))
+  check('eyeHidden',(await state()).hudHidden&&!(await state()).drawerOpen&&await evaluate(`['header','#joystick','#telemetry','#drawer','#radar','#tools','#toast','#biomeToast','#comboPing'].every(q=>getComputedStyle(document.querySelector(q)).visibility==='hidden')`))
   await down(99,636);await drag(50,601);await up(50,601)
   s=await state()
   check('restore',!s.hudHidden&&!s.axes.x&&s.turbo===2)
-  s=await run('c.restart();c.teleport({s:72,speed:32,alt:3});c.advance(.4)')
+  const route=await evaluate(`(()=>{
+    const c=__city
+    c.restart()
+    const {ringsTotal}=c.state(),rings=[]
+    for(let i=0;i<ringsTotal;i++){
+      const r=c.state().nextRing
+      rings.push(r)
+      c.teleport({s:r.s})
+    }
+    return rings
+  })()`)
+  const zones=biomes.map(b=>route.filter(r=>r.biome===b.id).length)
+  const tiers=['water','bridge','mid','high'].map(t=>route.filter(r=>r.tier===t).length)
+  check('corridor88',route.length===88&&route.every((r,i)=>r.id===i)&&zones.every(n=>n>=18)&&tiers.every(n=>n>=8),
+    {rings:route.length,zones,tiers})
+  const idle=await run('c.restart()')
+  const cruise=await run('c.teleport({speed:26,alt:54})')
+  const fired=await run('c.giveTurboCharge(100);c.triggerTurbo()')
+  const punch=await advance(.35)
+  check('speedLines',idle.fx.speedLine===0&&punch.fx.speedLine>.5&&punch.fx.speedLine<=1,punch.fx.speedLine)
+  await advance(1.75)
+  await key('keyDown','KeyS')
+  const coast=await advance(2.7)
+  await key('keyUp','KeyS')
+  const through=`c.restart();const r=c.state().nextRing;
+    c.teleport({s:r.s-.1,lateral:r.lateral,alt:r.alt,speed:8});c.advance(1/60)`
+  const hit=await run(through)
+  check('afterburner',cruise.fx.afterburner.lengthScale===1&&fired.fx.afterburner.lengthScale===3&&
+    hit.boost>0&&!hit.turbo&&hit.fx.afterburner.lengthScale===3,[cruise.fx.afterburner,fired.fx.afterburner,hit.fx.afterburner])
+  check('fovPunch',idle.fov===58&&hit.fx.fovTarget===78&&punch.fx.fovTarget===86&&punch.fov>80&&
+    coast.speed===0&&Math.abs(coast.fov-58)<.2,{boost:hit.fx.fovTarget,turbo:punch.fx.fovTarget,fov:punch.fov,settled:coast.fov})
+  const readPing=()=>evaluate(`(()=>{
+    const p=document.querySelector('#comboPing')
+    return {hidden:p.hidden,text:p.textContent,width:p.getBoundingClientRect().width}
+  })()`)
+  const shown=await readPing()
+  const during=(await advance(.12)).fx
+  const faded=(await advance(.6)).fx
+  check('shockwave',hit.fx.shockActive&&hit.fx.shockWaves===2&&hit.fx.shockCount===1&&hit.fx.streaks>=40&&
+    hit.fx.rimFlash>0&&hit.fx.exposurePulse>0&&hit.fx.exposurePulse<=.1&&during.shockAge>=.08&&during.shockAge<=.16&&
+    during.shockActive&&!faded.shockActive&&!faded.shockCount&&faded.shockAge===-1&&!faded.streaks&&
+    !faded.rimFlash&&!faded.exposurePulse,during)
+  await run(through)
+  const expiredPing=await advance(1)
+  const hidden=await readPing()
+  check('comboPing',hit.fx.ping.visible&&!shown.hidden&&shown.width>0&&shown.text.includes('×1')&&
+    shown.text.includes('BOOST')&&!faded.ping.visible&&!expiredPing.fx.ping.visible&&hidden.hidden&&!hidden.width,shown)
+  const second=await advance(.72)
+  check('comboRefresh',second.combo===2&&second.fx.ping.visible&&second.fx.ping.text==='×2'&&(await readPing()).text==='×2BOOST')
+  const replay=await run(through+';c.advance(.12)')
+  check('fxReplay',JSON.stringify(replay.fx)===JSON.stringify(during))
+  const overlap=await run(`c.restart();const r=c.state().nextRing;
+    c.teleport({s:r.s-.1,lateral:r.lateral,alt:r.alt,speed:120})
+    c.giveTurboCharge(50);c.triggerTurbo();c.advance(26/60)`)
+  check('overlap',overlap.ringsPassed===2&&overlap.fx.shockCount===2&&overlap.fx.streaks>72&&
+    overlap.fx.afterburner.lengthScale===3&&overlap.fx.fovTarget===86,overlap.fx)
+  const miss=await run(`c.restart();const r=c.state().nextRing;
+    c.teleport({s:r.s-1,lateral:r.lateral,alt:r.alt+22,speed:30});c.advance(.1)`)
+  check('missQuiet',miss.ringIndex===1&&!miss.fx.shockActive&&!miss.fx.streaks&&!miss.fx.ping.visible&&(await readPing()).hidden)
+  s=await run(`c.restart();const r=c.state().nextRing;
+    c.teleport({s:r.s-2,lateral:r.lateral,speed:32,alt:3});c.advance(.4)`)
   check('burstWake',s.wakeParticles>0&&s.burstParticles>0&&s.combo===1,{wake:s.wakeParticles,burst:s.burstParticles})
-  s=await run('c.teleport({alt:12});c.advance(1)')
+  s=await run('c.teleport({alt:35});c.advance(1)')
   check('wakeFade',!s.wakeParticles&&!s.burstParticles)
   await click('#menu');await click('#restart')
   s=await state()
@@ -230,15 +290,17 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   await key('keyDown','KeyS');const slower=await advance(.2);await key('keyUp','KeyS')
   check('braking',slower.speed<s.speed)
   for(const speed of [72,120]){
-    const fast=await run(`c.restart();c.teleport({s:70,alt:4,lateral:0,speed:${speed}});
+    const fast=await run(`c.restart();const r=c.state().nextRing;c.teleport({s:r.s-4,alt:r.alt,lateral:r.lateral,speed:${speed}});
       c.giveTurboCharge(50);c.triggerTurbo();c.teleport({speed:${speed}});c.advance(.1)`)
-    check('sweep'+speed,fast.s>74&&fast.speed>=speed&&fast.score===100&&fast.ringsPassed===1&&
+    check('sweep'+speed,fast.s>route[0].s&&fast.speed>=speed&&fast.score===100&&fast.ringsPassed===1&&
       fast.burstParticles>0&&fast.turboCharge===25,{s:fast.s,speed:fast.speed,hits:fast.ringsPassed})
   }
-  const seam=await run('c.restart();c.teleport({s:-3,alt:4,speed:120});c.giveTurboCharge(50);c.triggerTurbo();c.advance(.7)')
-  check('sweepSeam',seam.s>74&&seam.s<85&&seam.score===100&&seam.ringsPassed===1,seam.s)
-  const rim=await run('c.restart();c.teleport({s:54,lateral:12.5,alt:4,speed:30});c.advance(.7)')
-  check('magnet',rim.lateral<=10.5&&rim.lateral>10&&rim.score===100&&Math.abs(rim.lateral-rim.x)<1e-8,rim.lateral)
+  const seam=await run(`c.restart();const r=c.state().nextRing;
+    c.teleport({s:-3,alt:r.alt,lateral:r.lateral,speed:120});c.giveTurboCharge(50);c.triggerTurbo();c.advance((r.s+7)/120)`)
+  check('sweepSeam',seam.s>route[0].s&&seam.s<route[0].s+6&&seam.score===100&&seam.ringsPassed===1,seam.s)
+  const rim=await run(`c.restart();const r=c.state().nextRing;
+    c.teleport({s:r.s-20,lateral:r.lateral+12.5,alt:r.alt,speed:30});c.advance(.7)`)
+  check('magnet',rim.lateral-route[0].lateral<=10.5&&rim.lateral-route[0].lateral>10&&rim.score===100&&Math.abs(rim.lateral-rim.x)<1e-8,rim.lateral)
   await run('c.restart()')
   const under=await run('c.teleport({s:775,lateral:0,alt:8,speed:60});c.advance(.8)')
   check('underpass',under.s>812&&under.collision.count===0)
@@ -329,7 +391,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
     const r=c.state().nextRing
     c.teleport({s:r.s-4,lateral:r.lateral,alt:r.alt,speed:25});c.advance(.32)
   }`)
-  check('lap',s.lapCount===2&&s.score===40600&&s.records.laps===1&&s.armed.every(Boolean)&&
+  check('lap',s.lapCount===2&&s.score===391600&&s.records.laps===1&&s.armed.every(Boolean)&&
     await evaluate("!document.querySelector('#toast').hidden"),s.records)
   await click('#toast button')
   check('toastRestart',(await state()).score===0)
@@ -342,7 +404,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   }
   check('reload',await evaluate("!window.beforeCityReload&&!!window.__city"))
   const restored=await state()
-  check('persistence',restored.records.bestLapMs===s.records.bestLapMs&&restored.records.highScore===40600&&restored.audio.muted)
+  check('persistence',restored.records.bestLapMs===s.records.bestLapMs&&restored.records.highScore===391600&&restored.audio.muted)
   await click('#menu')
   const reloadedUI=await readSliders()
   await click('#sound')

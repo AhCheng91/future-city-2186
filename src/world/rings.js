@@ -1,8 +1,7 @@
 import * as T from 'three'
 import {rings} from '../pure/rings.js'
 import {point} from '../pure/circuit.js'
-import {mulberry32} from '../pure/prng.js'
-import {pool} from './wake.js'
+import {ringEffects} from './ringFx.js'
 export function gates(scene){
   const geo=new T.PlaneGeometry(2,2),n=rings.length
   const status=new T.InstancedBufferAttribute(new Float32Array(n*2),2)
@@ -38,15 +37,21 @@ export function gates(scene){
         float sector=.5+.5*cos(a*4.-time*3.);
         float flow=pow(sector,5.);
         float cut=smoothstep(.1,.2,fract(a*1.91+time*.17));
-        float core=1.-smoothstep(.008,.027,d);
-        float corona=exp(-d*15.)+.24*exp(-d*6.);
+        // Keep distant rings legible as their cores become subpixel.
+        float footprint=min(.085,fwidth(r));
+        float core=1.-smoothstep(.006,.026+.52*footprint,d);
+        float corona=exp(-d*18.)+.19*exp(-d*6.);
         float rail=1.-smoothstep(.004,.012,abs(d-.076));
         float tick=step(.81,fract(a*15.28-time*.7))*(1.-smoothstep(.006,.024,abs(r-.874)));
         float arc=rail*cut*(.24+flow*2.)+tick*.67;
         float pulse=.95+.13*sin(time*5.);
-        vec3 col=tint*((3.+flow*3.)*core+corona*1.45+arc*2.);
-        col+=vec3(1.3)*core*(.55+flow*2.);
-        col*=live>1.?pulse*1.45:live>.5?.63:.055;
+        vec3 col=tint*((3.+flow*3.)*core+corona*1.22+arc*2.);
+        col+=vec3(1.06)*core*(.55+flow*2.);
+        // Preserve the dominant channel through the HDR shoulder up close.
+        float closeUp=1.-smoothstep(.011,.023,footprint);
+        vec3 hue=tint/max(tint.r,max(tint.g,tint.b));
+        col*=mix(vec3(1.),hue*mix(vec3(1.),hue,.62*core),.97*closeUp);
+        col*=live>1.?pulse*1.22:live>.5?.63:.055;
         col+=flash*(core*vec3(6.)+tint*corona*2.);
         gl_FragColor=vec4(col,visibility*(1.-smoothstep(.34,.46,d)));
       }`
@@ -66,7 +71,7 @@ export function gates(scene){
     vertexShader:`varying vec2 v;void main(){
       v=uv*2.-1.;
       vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);
-      p.xy+=position.xy*max(1.,-p.z/96.);
+      p.xy+=position.xy*mix(.36,.62,smoothstep(16.,58.,-p.z))*max(1.,-p.z/96.);
       gl_Position=projectionMatrix*p;
     }`,
     fragmentShader:`varying vec2 v;uniform float time;void main(){
@@ -76,48 +81,19 @@ export function gates(scene){
       gl_FragColor=vec4(vec3(.73,2.,2.5)*(k+exp(-d*7.)*.46),.86+.14*sin(time*6.));
     }`
   }))
-  // A short-lived expanding front travels with the burst, ahead of the chase camera.
-  const ripple=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    uniforms:{life:{value:0}},
-    vertexShader:`varying vec2 v;void main(){
-      v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-    }`,
-    fragmentShader:`varying vec2 v;uniform float life;void main(){
-      float d=abs(length(v)-.84);
-      float ray=pow(.5+.5*sin(atan(v.y,v.x)*61.),12.);
-      float light=exp(-d*88.)+exp(-d*15.)*(.22+ray*.6);
-      gl_FragColor=vec4(.07,1.75,3.4,light*life*life);
-    }`
-  }))
-  scene.add(mesh,marker,ripple)
-  const burst=pool(scene,180,false)
-  let last=-1,age=1,drift=0
-  function fire(r,car){
-    last=r.id;age=0;drift=car.speed+18
-    const p=centers[last],rand=mulberry32(612+r.id)
-    for(let i=0;i<180;i++){
-      const a=rand()*Math.PI*2,x=Math.cos(a),y=Math.sin(a)
-      const radius=3.9+rand()*3.1,d=rand()*13+2,t=car.speed*(.65+rand()*.72)+rand()*20
-      burst.emit(p.x+x*radius*p.nx,p.y+y*radius,p.z+x*radius*p.nz,
-        x*d*p.nx+t*p.tx,y*d,x*d*p.nz+t*p.tz,.52+rand()*.39,2.4)
-    }
+  scene.add(mesh,marker)
+  const effects=ringEffects(scene)
+  function fire(r,car,combo){
+    effects.fire(r,centers[r.id],car.speed,combo,colors[r.tier])
   }
-  function draw(g,t,h,density){
+  function draw(g,t,density){
     time.value=t;fog.value=density;wave.value=g.wave
-    for(let i=0;i<n;i++)status.setXY(i,g.ringIndex===i?2:+g.armed[i],last===i?Math.max(0,1-age*3):0)
+    for(let i=0;i<n;i++)status.setXY(i,g.ringIndex===i?2:+g.armed[i],effects.last===i?effects.flash:0)
     status.needsUpdate=true
     const p=centers[g.ringIndex]
-    marker.position.set(p.x,p.y+10.7+.31*Math.sin(t*4),p.z)
-    ripple.visible=last>=0&&age<.57
-    if(ripple.visible){
-      const q=centers[last]
-      ripple.position.set(q.x+q.tx*age*drift,q.y,q.z+q.tz*age*drift)
-      ripple.rotation.y=q.yaw
-      ripple.scale.setScalar(7.6+age*13)
-      ripple.material.uniforms.life.value=1-age/.57
-    }
-    burst.draw(h)
+    marker.position.set(p.x,p.y+11.8+.31*Math.sin(t*4),p.z)
+    effects.draw()
   }
-  return {fire,draw,step(dt){age+=dt;burst.step(dt)},reset(){last=-1;burst.reset()},get count(){return burst.count}}
+  return {fire,draw,step:effects.step,reset:effects.reset,state:effects.state,
+    get count(){return effects.count},get color(){return effects.color}}
 }

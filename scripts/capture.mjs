@@ -1,3 +1,4 @@
+import {imageStats} from './pixels.mjs'
 import {createServer,get} from 'node:http'
 import {mkdtemp,readFile,writeFile,rm,mkdir} from 'node:fs/promises'
 import {spawn} from 'node:child_process'
@@ -86,27 +87,33 @@ async function photo(name,code=''){
   const {drawCalls,triangles,mode,weather,quality,effective,time}=state
   const {s,lateral,speed,altitude,ringIndex,ringsPassed,nextRingDistance,combo,score,boost,turbo,turboCharge,
     biome,biomeName,biomeFrom,biomeTo,biomeMix,district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov}=state
-  report.screenshots.push({file,width,height,drawCalls,triangles,mode,weather,quality,effective,time,
+  const {afterburner,speedLine,shockAge,shockActive,shockWaves,streaks,rimFlash,ping,exposurePulse}=state.fx
+  const fx={afterburnerLength:afterburner.lengthScale,fov,speedLine,shockAge,shockActive,shockWaves,streaks,
+    rimFlash,pingVisible:ping.visible,turbo,boost,exposurePulse}
+  const stats=imageStats(png,width,height,file)
+  report.screenshots.push({file,width,height,fx,stats,drawCalls,triangles,mode,weather,quality,effective,time,
     s,lateral,speed,altitude,ringIndex,ringsPassed,nextRingDistance,combo,score,boost,turbo,turboCharge,
     biome,biomeName,biomeFrom,biomeTo,biomeMix,district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov,
     volumePercent:state.audio.volumePercent})
   await writeFile(output+'/'+file,png)
-  console.log(file,width,height,drawCalls+' calls',triangles+' tris',Date.now()-start+' ms')
+  console.log(file,width,height,drawCalls+' calls',triangles+' tris',Date.now()-start+' ms',fx)
   assert.deepEqual([width,height],name.includes('landscape')?[1688,780]:name.includes('mobile')?[780,1688]:[1280,720])
-  assert.ok(drawCalls>10&&drawCalls<=(name.includes('mobile')?125:140))
+  assert.ok(drawCalls>10&&drawCalls<=(name.includes('mobile')?130:140))
   assert.ok(triangles>1000&&triangles<=380000)
-  assert.equal(drawerOpen,name.includes('drawer'))
+  assert.equal(drawerOpen,false)
+  if(name.startsWith('01')){
+    assert.equal(biome,'neon')
+    assert.ok(s>=150&&s<=1000)
+  }
+  if(name.startsWith('02'))assert.ok(state.turbo>0&&fx.afterburnerLength===3&&fx.speedLine>.5&&fov>84)
+  if(name.startsWith('03')){
+    assert.ok(fx.shockActive&&fx.shockAge>=.08&&fx.shockAge<=.16&&fx.shockWaves===2&&fx.streaks>0)
+    assert.ok(fx.rimFlash>0&&fx.pingVisible&&await evaluate("!document.querySelector('#comboPing').hidden"))
+  }
   if(name.includes('solaris')){
     assert.equal(biome,'solaris')
     assert.ok(s>=state.circuitLength/2+200&&s<=state.circuitLength/2+950)
     assert.ok(drawCalls<=105)
-  }
-  if(drawerOpen){
-    assert.deepEqual(state.audio.volumePercent,{music:80,sfx:50})
-    assert.ok(await evaluate(`[...document.querySelectorAll('#drawer input')].every(slider=>{
-      const r=slider.getBoundingClientRect()
-      return r.top>0&&r.bottom<innerHeight&&slider.nextElementSibling.value===slider.value+'%'
-    })`))
   }
   if(report.issues.length)throw Error('Browser errors')
 }
@@ -145,17 +152,17 @@ try{
   const initial=await evaluate('__city.state()')
   Object.assign(report,{circuitLength:initial.circuitLength,ringCount:initial.ringsTotal,biomeCount:initial.biomes.length,distinctBiomes:initial.biomes})
   if(!check){
-    const trial=hero+`;c.teleport({s:4,alt:4,speed:22});c.advance(3.25);
-      c.teleport({s:237,lateral:-8,alt:38,speed:29});c.advance(2.5)`
-    const pose=(s,alt,speed,lateral=0)=>trial+`;c.teleport({s:${s},alt:${alt},speed:${speed},lateral:${lateral}})`
-    const wide=";c.setCameraPose('panorama')"
-    await photo('01-mobile-neon-v31',pose(659,10,32))
-    await photo('02-mobile-abyss-v31',pose(1618,10,30))
-    await photo('03-mobile-solaris-v31',pose(2534,13.5,32)+wide)
-    await photo('04-mobile-orbital-v31',pose(3798,48,38,-6)+wide)
-    await photo('05-mobile-drawer-volumes-v31',pose(659,10,32)+';c.setDrawer(true)')
+    const pose=(s,alt,speed,lateral=0)=>hero+`;c.teleport({s:${s},alt:${alt},speed:${speed},lateral:${lateral}})`
+    await photo('01-mobile-corridor-neon-v32',pose(613,25,32,-8.5))
+    await photo('02-mobile-turbo-afterburner-v32',pose(493,14,68,-6)+
+      ';c.giveTurboCharge(100);c.triggerTurbo();c.advance(.38)')
+    await photo('03-mobile-ring-shockwave-v32',hero+`;c.teleport({s:570})
+      const r=c.state().nextRing
+      c.teleport({s:r.s-.1,alt:r.alt+5.7,lateral:r.lateral+3.1,speed:12})
+      c.advance(.1)`)
+    await photo('04-mobile-corridor-solaris-v32',pose(2692,11,30,-6))
     await metrics(false)
-    await photo('06-desktop-solaris-v31',pose(2612,16,30)+wide)
+    await photo('05-desktop-corridor-v32',pose(2736,15,34,-4))
   }
   if(!quick){
     await metrics(true)

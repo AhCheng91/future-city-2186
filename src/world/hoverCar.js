@@ -15,6 +15,8 @@ export function hoverCar(scene,m) {
     side:T.DoubleSide,metalness:.63,roughness:.34,clearcoat:1,clearcoatRoughness:.075,
     normalScale:new T.Vector2(.13,.13),
   }), bronze=paint(0xc18c59,.66)
+  const rim={value:new T.Color(0)}
+  for(const mat of [skin,trim,rubber,carbon,crystal,bronze])m.rimLight(mat,rim)
   const rear=m.light(0xe34f37,2.45), core=m.light(0x86d7e0,5), main=m.light(0xb3d6e5,3.2)
   const amber=m.light(0xd38d4a,2.4)
   for(const mat of [rear,core,main,amber]) mat.side=T.DoubleSide
@@ -128,37 +130,95 @@ export function hoverCar(scene,m) {
   const plate=new T.MeshBasicMaterial({map:texture(ctx)})
   band(plate,[[[-.445,-.226,2.41],[.445,-.226,2.41]],[[-.445,-.013,2.41],[.445,-.013,2.41]]])
   finish()
-  const engine=new T.ShaderMaterial({
-    side:T.DoubleSide, transparent:true, depthWrite:false,blending:T.AdditiveBlending,
-    uniforms:{power:{value:0},t:{value:0}},
-    vertexShader:`varying vec2 v;uniform float power;
-      void main(){
-        v=uv;
-        vec3 p=position;
-        p.x+=(v.x-.5)*power*.24;
-        p.z=2.515+(p.z-2.515)*(1.+power*1.48);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-      }`,
-    fragmentShader:`varying vec2 v;uniform float power,t;
-      void main(){
-        float strip=exp(-abs(v.x-.5)*6.);
-        float blade=pow(max(0.,sin(v.x*39.+.16*sin(t*12.))),6.);
-        float a=strip*pow(max(0.,1.-v.y),3.)*(.82+blade*.45);
-        gl_FragColor=vec4(.015,.58,1.8,a*(1.7+power)*(.97+.03*sin(t*32.)));
-      }`
-  })
-  engine.forceSinglePass=true
-  const plume=model(root)
-  for(const s of [-1,1]){
-    plume.band(engine,[[[1.18*s-.68,-.15,2.515],[1.18*s+.68,-.15,2.515]],
-      [[1.18*s-.26,-.32,4.62],[1.18*s+.26,-.32,4.62]]])
-  }
-  plume.finish()
-  return { root, update(car,t,power){
+  const engine=afterburners()
+  root.add(engine)
+  return {root,update(car,t,burn,color,rimFlash){
+    rim.value.set(color).multiplyScalar(rimFlash*2.25)
     root.position.set(car.x,car.y,car.z)
     root.rotation.set(car.pitch,car.yaw,car.roll,'YXZ')
-    engine.uniforms.power.value=power
-    engine.uniforms.t.value=t
-    core.color.set(0x86d7e0).multiplyScalar(3.2+power*4.6)
+    engine.visible=burn.level>0
+    const u=engine.material.uniforms
+    for(const k in burn)u[k].value=burn[k]
+    u.t.value=t
+    core.color.set(0x86d7e0).multiplyScalar(3.2+burn.level*7.5)
   }}
+}
+
+// One batch for both nozzles. A camera-facing axial section resolves the
+// Mach diamonds inside each elliptical, tapering heat shell at grazing angles.
+function afterburners(){
+  const geo=new T.BufferGeometry(),verts=[],uv=[],indices=[]
+  const radial=20,rows=12
+  for(const side of [-1,1])for(const shell of [0,1]){
+    const cols=shell?radial:1
+    for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
+      const a=j/cols*Math.PI*2,k=verts.length/3
+      verts.push(shell?Math.cos(a):j*2-1,shell?Math.sin(a):0,i/rows)
+      uv.push(side,shell)
+      if(i&&j)indices.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1)
+    }
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(indices)
+  const material=new T.ShaderMaterial({
+    transparent:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending,
+    defines:{JET_LENGTH:2.3},
+    uniforms:{level:{value:0},lengthScale:{value:1},glow:{value:0},core:{value:0},diamondEnergy:{value:0},t:{value:0}},
+    vertexShader:`
+      uniform float lengthScale,level;
+      varying vec4 jet;
+      varying float lowerEdge;
+      void main(){
+        float u=position.z;
+        vec3 origin=vec3(uv.x*1.18,-.15,2.515);
+        vec3 ray=(modelViewMatrix*vec4(origin,1.)).xyz;
+        mat3 basis=mat3(modelViewMatrix);
+        vec2 across=(transpose(basis)*cross(ray,basis[2])).xy;
+        across=length(across)>.0001?normalize(across):vec2(1.,0.);
+        float width=(.62+.30*level)*pow(1.-u,1.12);
+        vec2 offset=mix(across*position.x,position.xy*vec2(1.,.64),uv.y);
+        vec3 p=origin+vec3(offset*width,JET_LENGTH*lengthScale*u);
+        jet=vec4(dot(offset,across),u,uv);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        lowerEdge=gl_Position.w+gl_Position.y;
+      }`,
+    fragmentShader:`
+      uniform float t,level,lengthScale,glow,core,diamondEnergy;
+      varying vec4 jet;
+      varying float lowerEdge;
+      void main(){
+        float u=jet.y,z=u*JET_LENGTH*lengthScale;
+        float clock=t+jet.z*.043;
+        float r2=jet.x*jet.x;
+        float fade=(1.-smoothstep(.55,1.,u))*(1.-.38*u);
+        // Let a cruise plume die away before a tight framing clips the tip.
+        float hot=step(2.,lengthScale);
+        fade*=mix(smoothstep(.025,.17,lowerEdge*gl_FragCoord.w),1.,hot);
+        if(jet.w>.5){
+          gl_FragColor=vec4(.08,.31,1.,glow*fade*.043*exp(-4.*r2));
+          return;
+        }
+        // Axial distance to the nearest moving compression disc. Its faint
+        // elliptical rim and hot centre sit inside a continuous gas envelope.
+        float phase=z*mix(1.06,1.38,hot)-clock*(1.5+level*1.7)-.36*(1.-hot);
+        float dz=fract(phase+.5)-.5;
+        float disc=9.*r2+100.*dz*dz/(1.-.84*u);
+        float diamond=exp(-disc)+.32*exp(-7.*(disc-1.4)*(disc-1.4));
+        float flicker=.94+.14*sin(97.*clock-z*11.)+.09*sin(143.*clock+z*7.);
+        float x=jet.x+.012*sin(52.*clock-z*8.)+.008*sin(75.*clock+z*17.);
+        float filament=exp(-x*x*625.)*flicker;
+        float gas=hot*level*exp(-8.*r2)*(.8+.2*sin(z*2.1-clock*4.));
+        vec3 col=vec3(.048,.045,.68)*exp(-5.5*r2)*glow
+                +vec3(.014,.32,1.65)*exp(-12.*r2)*core
+                +vec3(.36,.82,1.55)*gas
+                +vec3(1.35,2.,2.5)*filament*core
+                +vec3(1.8,3.1,4.6)*diamond*diamondEnergy;
+        gl_FragColor=vec4(col,fade);
+      }`
+  })
+  material.forceSinglePass=true
+  const jets=new T.Mesh(geo,material)
+  jets.frustumCulled=false
+  return jets
 }

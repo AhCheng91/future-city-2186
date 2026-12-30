@@ -1,0 +1,664 @@
+{
+  "screenshots": [
+    {
+      "file": "01-mobile-neon-v31.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 107,
+      "triangles": 313874,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 5.749999999999985,
+      "s": 659,
+      "lateral": 0,
+      "speed": 32,
+      "altitude": 10,
+      "ringIndex": 4,
+      "ringsPassed": 2,
+      "nextRingDistance": 141,
+      "combo": 2,
+      "score": 300,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 50,
+      "biome": "neon",
+      "biomeName": "霓虹运河城",
+      "biomeFrom": "neon",
+      "biomeTo": "neon",
+      "biomeMix": 0,
+      "district": "neon",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 63.333333333333336,
+      "volumePercent": {
+        "music": 80,
+        "sfx": 50
+      }
+    },
+    {
+      "file": "02-mobile-abyss-v31.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 67,
+      "triangles": 185882,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 5.749999999999985,
+      "s": 1618,
+      "lateral": 0,
+      "speed": 30,
+      "altitude": 10,
+      "ringIndex": 10,
+      "ringsPassed": 2,
+      "nextRingDistance": 84,
+      "combo": 2,
+      "score": 300,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 50,
+      "biome": "abyss",
+      "biomeName": "深海穹顶",
+      "biomeFrom": "abyss",
+      "biomeTo": "abyss",
+      "biomeMix": 0,
+      "district": "abyss",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 63,
+      "volumePercent": {
+        "music": 80,
+        "sfx": 50
+      }
+    },
+    {
+      "file": "03-mobile-solaris-v31.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 88,
+      "triangles": 243948,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 5.749999999999985,
+      "s": 2534,
+      "lateral": 0,
+      "speed": 32,
+      "altitude": 13.5,
+      "ringIndex": 16,
+      "ringsPassed": 2,
+      "nextRingDistance": 54,
+      "combo": 2,
+      "score": 300,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 50,
+      "biome": "solaris",
+      "biomeName": "沙海巨塔",
+      "biomeFrom": "solaris",
+      "biomeTo": "solaris",
+      "biomeMix": 0,
+      "district": "solaris",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 78,
+      "volumePercent": {
+        "music": 80,
+        "sfx": 50
+      }
+    },
+    {
+      "file": "04-mobile-orbital-v31.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 44,
+      "triangles": 68610,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 5.749999999999985,
+      "s": 3798,
+      "lateral": -6,
+      "speed": 38,
+      "altitude": 48,
+      "ringIndex": 24,
+      "ringsPassed": 2,
+      "nextRingDistance": 82,
+      "combo": 2,
+      "score": 300,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 50,
+      "biome": "orbital",
+      "biomeName": "云端轨道",
+      "biomeFrom": "orbital",
+      "biomeTo": "orbital",
+      "biomeMix": 0,
+      "district": "orbital",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 78,
+      "volumePercent": {
+        "music": 80,
+        "sfx": 50
+      }
+    },
+    {
+      "file": "05-mobile-drawer-volumes-v31.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 107,
+      "triangles": 313874,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 5.749999999999985,
+      "s": 659,
+      "lateral": 0,
+      "speed": 32,
+      "altitude": 10,
+      "ringIndex": 4,
+      "ringsPassed": 2,
+      "nextRingDistance": 141,
+      "combo": 2,
+      "score": 300,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 50,
+      "biome": "neon",
+      "biomeName": "霓虹运河城",
+      "biomeFrom": "neon",
+      "biomeTo": "neon",
+      "biomeMix": 0,
+      "district": "neon",
+      "drawerOpen": true,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 63.333333333333336,
+      "volumePercent": {
+        "music": 80,
+        "sfx": 50
+      }
+    },
+    {
+      "file": "06-desktop-solaris-v31.png",
+      "width": 1280,
+      "height": 720,
+      "drawCalls": 97,
+      "triangles": 244146,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 5.749999999999985,
+      "s": 2612,
+      "lateral": 0,
+      "speed": 30,
+      "altitude": 16,
+      "ringIndex": 17,
+      "ringsPassed": 2,
+      "nextRingDistance": 138,
+      "combo": 2,
+      "score": 300,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 50,
+      "biome": "solaris",
+      "biomeName": "沙海巨塔",
+      "biomeFrom": "solaris",
+      "biomeTo": "solaris",
+      "biomeMix": 0,
+      "district": "solaris",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 64,
+      "volumePercent": {
+        "music": 80,
+        "sfx": 50
+      }
+    }
+  ],
+  "consoleErrors": 0,
+  "pageExceptions": 0,
+  "logErrors": 0,
+  "failedRequests": 0,
+  "externalRequests": 0,
+  "issues": [],
+  "warnings": [],
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "circuitLength": 4373.451151369263,
+  "ringCount": 28,
+  "biomeCount": 4,
+  "distinctBiomes": [
+    "neon",
+    "abyss",
+    "solaris",
+    "orbital"
+  ],
+  "controls": {
+    "passed": 88,
+    "checks": {
+      "initialFPS": "--",
+      "audioLazy": true,
+      "hudMinimal": {
+        "area": 0.09039662512152145,
+        "center": [],
+        "top": 40,
+        "radar": 68,
+        "closed": true,
+        "telemetry": "0 km/h · 7m",
+        "opacity": "0.14",
+        "edge": true,
+        "actions": 3
+      },
+      "stick162": {
+        "anchor": [
+          161.90625,
+          516
+        ],
+        "home": [
+          52.90625,
+          789
+        ],
+        "end": [
+          52.90625,
+          789
+        ],
+        "speed": 9.435820065869077,
+        "lateral": 2.510341588917272
+      },
+      "stick117": {
+        "anchor": [
+          116.90625,
+          625
+        ],
+        "home": [
+          52.90625,
+          789
+        ],
+        "end": [
+          52.90625,
+          789
+        ],
+        "speed": 18.871640131738157,
+        "lateral": 6.711787668499362
+      },
+      "audioUnlock": {
+        "unlocked": true,
+        "muted": false,
+        "mode": "all",
+        "musicOn": true,
+        "sfxOn": true,
+        "contextState": "running",
+        "volumes": {
+          "music": 0.8,
+          "sfx": 0.5
+        },
+        "volumePercent": {
+          "music": 80,
+          "sfx": 50
+        },
+        "gains": {
+          "master": 0.55,
+          "music": 0.6400000000000001,
+          "sfx": 0.25
+        },
+        "liveGains": {
+          "master": 0.550000011920929,
+          "music": 0.6399999856948853,
+          "sfx": 0.25
+        },
+        "music": {
+          "biome": "neon",
+          "next": "neon",
+          "mix": 0.5342610133344056,
+          "bpm": 114.52034581331833,
+          "cutoff": 1985.5998346654337,
+          "arpOctave": 4.931477973331189,
+          "chordIndex": 1,
+          "step": 31,
+          "notes": 102,
+          "playing": true
+        }
+      },
+      "audioMusic": {
+        "biome": "neon",
+        "next": "neon",
+        "mix": 0.5342610133344056,
+        "bpm": 114.52034581331833,
+        "cutoff": 1985.5998346654337,
+        "arpOctave": 4.931477973331189,
+        "chordIndex": 2,
+        "step": 37,
+        "notes": 129,
+        "playing": true
+      },
+      "cyclesfx": true,
+      "cyclemute": true,
+      "cycleall": true,
+      "volumeDefaults": true,
+      "dragmusic": {
+        "music": 0.32,
+        "sfx": 0.5
+      },
+      "dragsfx": {
+        "music": 0.32,
+        "sfx": 0.71
+      },
+      "volumeSliders": {
+        "master": 0.550000011920929,
+        "music": 0.25600001215934753,
+        "sfx": 0.35499998927116394
+      },
+      "volumeAccessibility": [
+        {
+          "kind": "music",
+          "n": 32,
+          "text": "32%",
+          "label": "♪ 音乐音量",
+          "aria": "32%",
+          "x": 139.09375,
+          "y": 274,
+          "w": 176,
+          "h": 42,
+          "accessible": true
+        },
+        {
+          "kind": "sfx",
+          "n": 71,
+          "text": "71%",
+          "label": "🔊 音效音量",
+          "aria": "71%",
+          "x": 139.09375,
+          "y": 316,
+          "w": 176,
+          "h": 42,
+          "accessible": true
+        }
+      ],
+      "volumeModesfx": {
+        "master": 0.55,
+        "music": 0,
+        "sfx": 0.355
+      },
+      "volumeModemute": {
+        "master": 0,
+        "music": 0,
+        "sfx": 0
+      },
+      "volumeModeall": {
+        "master": 0.55,
+        "music": 0.256,
+        "sfx": 0.355
+      },
+      "volumeIsolation": true,
+      "drawerSound": true,
+      "mute": true,
+      "restoreSound": true,
+      "soundModes": true,
+      "hudDrawer": true,
+      "menuToggle": true,
+      "escape": true,
+      "musicBiomeMorph": {
+        "neon": [
+          108,
+          1450,
+          4
+        ],
+        "abyss": [
+          74,
+          520,
+          5
+        ],
+        "solaris": [
+          96,
+          1150,
+          3
+        ],
+        "orbital": [
+          122,
+          2600,
+          6
+        ]
+      },
+      "gateneon": {
+        "shift": 2.399998947809701,
+        "mix": 0.5049999999999922
+      },
+      "gateabyss": {
+        "shift": 2.3999976377423815,
+        "mix": 0.505000000000002
+      },
+      "gatesolaris": {
+        "shift": 2.3999989478124295,
+        "mix": 0.505000000000002
+      },
+      "gateorbital": {
+        "shift": 2.3999976377423815,
+        "mix": 0.505000000000002
+      },
+      "biomeTransition": [
+        0.4785714285714286,
+        0.5214285714285715
+      ],
+      "biomeToast": "进入 · 深海穹顶",
+      "radarBiomes": [
+        "#69baca",
+        "#66c5aa",
+        "#d7a46b",
+        "#a5ccda"
+      ],
+      "orbitalDry": true,
+      "solarisWake": true,
+      "rise": {
+        "alt": 17.632760547130978,
+        "vy": 25.94980819245808
+      },
+      "fall": {
+        "alt": 8.363634832743898,
+        "vy": -25.899713277898634
+      },
+      "Space": 33.13276054713099,
+      "KeyE": 33.13276054713099,
+      "ShiftLeft": 10.867239452869013,
+      "ShiftRight": 10.867239452869013,
+      "KeyQ": 10.867239452869013,
+      "multiTouch": {
+        "lateral": -3.041048387513116,
+        "speed": 9.97509589282559,
+        "alt": 18.931082100959944
+      },
+      "turboBlocked": true,
+      "turbo": {
+        "speed": 31.975095892825593,
+        "charge": 25,
+        "timer": 2
+      },
+      "KeyB": true,
+      "KeyF": true,
+      "eyeHidden": true,
+      "restore": true,
+      "burstWake": {
+        "wake": 72,
+        "burst": 180
+      },
+      "wakeFade": true,
+      "restart": true,
+      "steering": true,
+      "braking": true,
+      "sweep72": {
+        "s": 77.82666666666665,
+        "speed": 89.6,
+        "hits": 1
+      },
+      "sweep120": {
+        "s": 82.00000000000009,
+        "speed": 120,
+        "hits": 1
+      },
+      "sweepSeam": 81.0000000000382,
+      "magnet": 10.425714285714287,
+      "underpass": true,
+      "bridge": {
+        "impact": 1,
+        "exit": 877.0836087636449
+      },
+      "orbit": {
+        "from": [
+          0,
+          11.181820211698764,
+          586.0490071728336
+        ],
+        "to": [
+          -6.834671105523267,
+          11.836219930333279,
+          579.4280433736319
+        ],
+        "initial": 12,
+        "final": 9.736300138364994
+      },
+      "pinch": 5.019356176129488,
+      "rain": true,
+      "dusk": true,
+      "switchClick": true,
+      "drawer": 0,
+      "low": true,
+      "ultra": true,
+      "allOff": true,
+      "allOn": true,
+      "balanced": [
+        1.5,
+        143,
+        420002
+      ],
+      "volumetric": {
+        "mean": 1.6447540990985439,
+        "percent": 5.695305221371572,
+        "max": 125.66666666666667
+      },
+      "pbr": {
+        "mean": 14.472631569470522,
+        "percent": 38.68689323665627,
+        "max": 168
+      },
+      "planarReflection": {
+        "mean": 25.92720100097564,
+        "percent": 33.55693279863896,
+        "max": 217.33333333333334
+      },
+      "atmosphere": {
+        "mean": 3.7149660415059196,
+        "percent": 10.107073898543092,
+        "max": 104.33333333333333
+      },
+      "dof": {
+        "mean": 8.05023831706186,
+        "percent": 31.347537840428835,
+        "max": 145
+      },
+      "layout360x844": [],
+      "layout390x844": [],
+      "layout430x844": [],
+      "layout844x390": [],
+      "landscapeDrawer": true,
+      "lap": {
+        "bestLapMs": 8717,
+        "highScore": 40600,
+        "laps": 1
+      },
+      "toastRestart": true,
+      "reload": true,
+      "persistence": true,
+      "volumePersistence": {
+        "music": 0.32,
+        "sfx": 0.71
+      },
+      "volumeNodesAfterReload": {
+        "master": 0.550000011920929,
+        "music": 0.25600001215934753,
+        "sfx": 0.35499998927116394
+      }
+    },
+    "techniques": {
+      "volumetric": {
+        "mean": 1.6447540990985439,
+        "percent": 5.695305221371572,
+        "max": 125.66666666666667
+      },
+      "pbr": {
+        "mean": 14.472631569470522,
+        "percent": 38.68689323665627,
+        "max": 168
+      },
+      "planarReflection": {
+        "mean": 25.92720100097564,
+        "percent": 33.55693279863896,
+        "max": 217.33333333333334
+      },
+      "atmosphere": {
+        "mean": 3.7149660415059196,
+        "percent": 10.107073898543092,
+        "max": 104.33333333333333
+      },
+      "dof": {
+        "mean": 8.05023831706186,
+        "percent": 31.347537840428835,
+        "max": 145
+      }
+    }
+  },
+  "elapsedMs": 104497
+}

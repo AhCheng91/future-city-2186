@@ -108,6 +108,20 @@ export function materials(sky) {
     alloy:surface('steel',0xdbe3ea,6), dark:surface('steel',0x314458,7),
     champagne:surface('steel',0xcbab84,6),
     light,surface,
+    rimLight(material,rim){
+      for(const m of [material,replacements.get(material)]){
+        const compile=m.onBeforeCompile
+        m.customProgramCacheKey=()=> 'carRim'
+        m.onBeforeCompile=shader=>{
+          compile(shader)
+          shader.uniforms.rimLight=rim
+          shader.fragmentShader='uniform vec3 rimLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+            float grazing=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+            outgoingLight+=rimLight*(.09+1.75*grazing*grazing);
+            #include <opaque_fragment>`)
+        }
+      }
+    },
     capture(scene){
       scene.traverse(obj=>{
         if(replacements.has(obj.material)) swaps.push([obj,obj.material,replacements.get(obj.material)])

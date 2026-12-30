@@ -3,13 +3,21 @@ import {wrapS,deltaS,point,L} from './circuit.js'
 import {biomeAt} from './biomes.js'
 import {reward} from './turbo.js'
 export const RING_HIT_RADIUS=10.5,MAGNET_RANGE=14.5,MAGNET_PULL=8
-export const rings=[
-  [74,0,4],[244,-8,38],[420,3,8],[616,-9,27],[800,4,8],[950,-8,40],[1090,1,5],
-  [1220,-4,5],[1360,9,23],[1510,-9,46],[1702,3,9],[1844,-7,24],[1974,10,43],[2120,-5,4],
-  [2264,3,4],[2420,-8,21],[2588,7,44],[2750,-5,5],[2930,6,19],[3088,-9,47],[3260,3,9],
-  [3420,-6,4.6],[3570,7,26],[3710,-8,52],[3880,5,48],[4010,-7,28],[4160,4,4.4],[4300,-5,20]
-].map(([s,lateral,alt],id)=>Object.freeze({id,s,lateral,alt,radius:7,hitRadius:RING_HIT_RADIUS,
-  biome:biomeAt(s).id,tier:alt<=5.2?'water':alt<=9.5?'bridge':alt<=32?'mid':'high'}))
+export const RING_COUNT=88,RING_SPACING=L/RING_COUNT
+// Phase separates the grid from the two straight-ahead gates. The longer
+// waves start after the second bridge, with matching flat troughs at the seam.
+export const rings=Array.from({length:RING_COUNT},(_,id)=>{
+  const s=43+id*RING_SPACING
+  const turn=2*Math.PI/RING_COUNT
+  const wave=id<16?id/8:(id-16)/18
+  const height=id<16?20:46+2*Math.cos((id-25)*turn)
+  const alt=4+height*Math.abs(Math.sin(Math.PI*wave))**2.2
+  // Ease out to the left of the dome gate over four gaps on either side.
+  const detour=Math.abs(id-23)<4?Math.cos((id-23)*Math.PI/8)**2:0
+  const lateral=7.6*Math.sin(6*turn*id)-17*detour
+  return Object.freeze({id,s,lateral,alt,radius:7,hitRadius:RING_HIT_RADIUS,
+    biome:biomeAt(s).id,tier:alt<=5.2?'water':alt<=9.5?'bridge':alt<=32?'mid':'high'})
+})
 
 export function race(){
   return {ringIndex:0,ringsPassed:0,combo:0,comboTimer:0,score:0,lapTime:0,lapCount:1,

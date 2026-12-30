@@ -8,6 +8,8 @@ const print=(id,v)=>{const node=el(id);if(node.textContent!==String(v))node.text
 const score=n=>n.toLocaleString('zh-CN')
 export function hud(){
   const drawRadar=radar(),turbo=el('turbo'),toast=el('toast')
+  const ping=el('comboPing')
+  const number=ping.querySelector('b'),label=ping.querySelector('small')
   const stats={fps:null,drawCalls:0,triangles:0}
   let elapsed=0,frames=0,start=null,alt=-1,entry=null
   function render(dt,info,force){
@@ -20,7 +22,16 @@ export function hud(){
       print('telemetryDetail',fps+' FPS · '+info.calls+' calls · '+Math.round(info.triangles/1000)+'k tris')
     }
   }
-  function update(car,g,time,force){
+  function update(car,g,time,force,flash){
+    ping.hidden=!flash.visible
+    if(flash.visible){
+      if(number.textContent!==flash.text){
+        number.textContent=flash.text;label.textContent=flash.sub
+        ping.classList.toggle('gold',flash.text!=='×1'&&flash.text!=='×2')
+      }
+      ping.style.opacity=flash.alpha
+      ping.style.transform='translateY('+-flash.rise+'px)'
+    }
     print('speed',Math.round(car.speed*3.6))
     if(force||Math.abs(car.alt-alt)>.55)alt=Math.round(car.alt)
     print('altitude',alt);el('height').classList.toggle('low',car.alt<4.5)

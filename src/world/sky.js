@@ -144,7 +144,7 @@ export function createSky(scene,renderer){
     }
     climate=id;progress=instant?1:0
   }
-  function update(dt,flags,car,time){
+  function update(dt,flags,car,time,exposurePulse=0){
     progress=Math.min(1,progress+dt/1.12)
     const sample=sampleBiome(car.s)
     apply(blendPalette(sample,climate),ease(progress),car)
@@ -153,7 +153,7 @@ export function createSky(scene,renderer){
     scene.environmentIntensity=state.env
     nextMap.value=maps[sample.to]
     fade.value=ease(sample.mix)
-    renderer.toneMappingExposure=state.exposure
+    renderer.toneMappingExposure=state.exposure*(1+exposurePulse)
     u.haze.value=+flags.atmosphere
     light.color.copy(state.sun)
     light.intensity=state.direct

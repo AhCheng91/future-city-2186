@@ -27,6 +27,7 @@ export function dof(renderer,camera) {
     clipRange:{value:new T.Vector2(camera.near,camera.far)},
     aperture:{value:1}, pixels:{value:new T.Vector2()}, radius:{value:2},
     taps:{value:12}, enabled:{value:true},
+    speedFx:{value:0},clock:{value:0},
   }
   function pass(shader,output=false){
     return new T.ShaderMaterial({
@@ -81,6 +82,20 @@ export function dof(renderer,camera) {
     ${coc}
     uniform sampler2D soft,bloom;
     uniform bool enabled;
+    uniform float speedFx,clock;
+    float hash(float k){
+      k=fract(k*.1031);
+      k*=k+33.33;
+      return fract(k*(k+k));
+    }
+    float rays(float angle,float r,float count,float rate){
+      float x=angle*count,id=floor(x),v=hash(id+31.);
+      float d=abs(fract(x)-.5);
+      float width=.042+.046*hash(id);
+      float band=1.-smoothstep(0.,width,d);
+      float wave=fract(log(1.+r)*.93-clock*rate*(.65+.53*v)+hash(id-11.));
+      return band*smoothstep(.42,.98,v)*smoothstep(.06,.58,wave)*(1.-smoothstep(.58,.9,wave));
+    }
 
     void main(){
       vec3 color=texture2D(source,v).rgb;
@@ -89,6 +104,20 @@ export function dof(renderer,camera) {
       vec2 p=v-.5;
       color*=1.-.67*dot(p,p);
       color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,.96);
+      if(speedFx>.001&&dot(p,p)>.0196){
+        vec2 q=2.*p;
+        float r=length(q);
+        float mask=smoothstep(.28,.86,r);
+        // Equal angles in screen pixels, including on portrait displays.
+        vec2 screen=p/pixels;
+        float angle=atan(screen.y,screen.x)*.15915494+.5;
+        float streak=rays(angle,r,168.,.86)+.48*rays(fract(angle+.19),r,264.,1.24);
+        streak*=smoothstep(.28,1.22,r);
+        float edge=smoothstep(.56,1.1,max(abs(q.x),abs(q.y)))*speedFx*speedFx;
+        vec3 trail=texture2D(source,.5+p*.967).rgb;
+        color=mix(color,trail*vec3(.57,.82,1.),edge*.29);
+        color+=vec3(.35,.80,1.)*(.067*edge+streak*mask*speedFx*(.16+.56*speedFx));
+      }
       color=max(color,vec3(0.));
       gl_FragColor=vec4(color,1.);
       #include <tonemapping_fragment>
@@ -113,7 +142,9 @@ export function dof(renderer,camera) {
     renderer.setRenderTarget(target)
     renderer.render(scene,ortho)
   }
-  function render(world, active, focus, speed, orbit){
+  function render(world, active, focus, speed, orbit, clock, speedFx){
+    u.clock.value=clock
+    u.speedFx.value=orbit?0:speedFx
     u.focus.value=focus
     u.enabled.value=active
     u.aperture.value=orbit ? 2.15 : 1-.79*speed/120

@@ -8,3 +8,10 @@ export const hudState=(hidden,action)=>action==='restore'?false:action==='toggle
 export const toastVisible=(start,t)=>start!=null&&t>=start&&t-start<2.6
 export const biomeToastVisible=toastVisible
 export const biomeToastText=name=>'进入 · '+name
+
+export function comboPing(combo,age){
+  const visible=combo>=1&&age>=0&&age<.7-1e-9
+  const t=visible?age/.7:1
+  return {visible,text:visible?'×'+combo:'',sub:'BOOST',
+    rise:14*(1-(1-t)**2),alpha:visible?Math.min(1,(1-t)*1.65):0}
+}

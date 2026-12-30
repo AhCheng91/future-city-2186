@@ -42,7 +42,7 @@ for(const [to,b] of biomes.entries()){
     assert.ok(end-g>=900&&end-g<=1250)
     assert.equal(biomeAt(g-.00001).id,prev)
     assert.equal(biomeAt(g).id,id)
-    assert.equal(rings.filter(r=>r.biome===id).length,7)
+    assert.ok(rings.filter(r=>r.biome===id).length>=18)
   })
   test(id+' 左闭右开含回绕',()=>{
     assert.deepEqual(sampleBiome(g-140.001),{from,to:from,mix:0,gate:null})

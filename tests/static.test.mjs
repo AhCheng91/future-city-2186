@@ -22,7 +22,11 @@ const sources={
   'world/water':['fragmentShader','reflection','ripples'],
   'fx/planarReflection':['WebGLRenderTarget','mirror','renderer.render'],
   'fx/atmosphere':['FogExp2','level','haze'],
-  'fx/dof':['DepthTexture','HalfFloatType','circle','tonemapping_fragment','colorspace_fragment']
+  'world/hoverCar':['Mach','diamondEnergy','AdditiveBlending','afterburners','rimLight'],
+  'world/ringFx':['SHOCK_WAVES','new T.InstancedMesh','streaks','mulberry32','spawnShock'],
+  'world/rings':['new T.InstancedMesh','ringEffects'],
+  'app':['afterburnerState','speedLineIntensity','fovTarget','exposurePulse'],
+  'fx/dof':['speedFx','rays','DepthTexture','HalfFloatType','circle','tonemapping_fragment','colorspace_fragment']
 }
 for(const [file,terms] of Object.entries(sources))test(file+' 技术关键实现',()=>{
   const content=read('src/'+file+'.js')
@@ -42,7 +46,7 @@ test('源码无远程资源和外部图片加载',()=>{
 })
 test('版本号与测试脚本',()=>{
   const pkg=JSON.parse(read('package.json'))
-  assert.equal(pkg.version,'3.1.0');assert.equal(pkg.scripts.test,'node --test tests/*.test.mjs')
+  assert.equal(pkg.version,'3.2.0');assert.equal(pkg.scripts.test,'node --test tests/*.test.mjs')
 })
 test('三种天气、飞行与壁纸按钮',()=>{
   const s=read('index.html')
@@ -76,22 +80,30 @@ test('双音量滑块有百分比读数与名称',()=>{
     assert.ok(html.includes('<output for="'+id+'">'))
   }
 })
-test('发布目录不超过 800 KiB（819200 字节）',()=>{
+test('发布目录不超过 760 KiB（778240 字节）',()=>{
   const files=readdirSync('dist',{recursive:true,withFileTypes:true}).filter(f=>f.isFile())
   const bytes=files.reduce((n,f)=>n+readFileSync(f.parentPath+'/'+f.name).length,0)
-  assert.ok(bytes>0&&bytes<=819200,String(bytes))
+  assert.ok(bytes>0&&bytes<=778240,String(bytes))
 })
-test('v3.1 六张截图、抽屉状态、预算与完整浏览器验收',async()=>{
-  // Share the PNG decoder and budget checks with the standalone verifier.
+test('连击提示初始隐藏，双激波与流光各使用一批实例',()=>{
+  assert.ok(read('index.html').includes('id="comboPing" hidden aria-hidden="true"'))
+  assert.match(read('src/styles.css'),/#comboPing\{pointer-events:none/)
+  assert.equal(read('src/world/ringFx.js').match(/new T\.InstancedMesh/g).length,2)
+  assert.equal(read('src/world/rings.js').match(/new T\.InstancedMesh/g).length,1)
+})
+test('v3.2 五张截图、特效时序、预算与完整浏览器验收',async()=>{
   await import('../scripts/verify.mjs')
   const {controls,screenshots}=JSON.parse(read('screenshots/report.json'))
-  assert.ok(controls.passed>=80&&controls.passed===Object.keys(controls.checks).length)
+  assert.ok(controls.passed>=94&&controls.passed===Object.keys(controls.checks).length)
   assert.deepEqual(screenshots.map(s=>s.file),[
-    '01-mobile-neon-v31.png','02-mobile-abyss-v31.png','03-mobile-solaris-v31.png',
-    '04-mobile-orbital-v31.png','05-mobile-drawer-volumes-v31.png','06-desktop-solaris-v31.png'
+    '01-mobile-corridor-neon-v32.png','02-mobile-turbo-afterburner-v32.png','03-mobile-ring-shockwave-v32.png',
+    '04-mobile-corridor-solaris-v32.png','05-desktop-corridor-v32.png'
   ])
-  assert.deepEqual(screenshots.map(s=>s.drawerOpen),[false,false,false,false,true,false])
-  assert.deepEqual(screenshots.slice(0,4).map(s=>s.biome),['neon','abyss','solaris','orbital'])
-  const desktop=screenshots[5]
-  assert.deepEqual([desktop.width,desktop.height,desktop.biome],[1280,720,'solaris'])
+  assert.ok(screenshots.every(s=>!s.drawerOpen&&s.triangles<=380000))
+  assert.equal(screenshots[0].biome,'neon')
+  assert.equal(screenshots[1].fx.afterburnerLength,3)
+  assert.equal(screenshots[2].fx.pingVisible,true)
+  assert.equal(screenshots[3].biome,'solaris')
+  const desktop=screenshots[4]
+  assert.deepEqual([desktop.width,desktop.height],[1280,720])
 })

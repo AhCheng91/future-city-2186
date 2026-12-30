@@ -220,6 +220,10 @@ export function soundscape(){
   function chime(combo){
     if(!voices||mode==='mute'||!volumes.sfx)return
     whoosh()
+    const t=ctx.currentTime
+    const snap=filter('bandpass',3200,envelope(t,.11,.085,.002))
+    snap.frequency.exponentialRampToValueAtTime(470,t+.07)
+    play(voices.buffer,snap,.09)
     chimeNotes(combo).forEach((note,i)=>{
       for(const echo of [0,1]){
         const t=ctx.currentTime+i*.069+echo*.172

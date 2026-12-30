@@ -32,7 +32,12 @@ export function radar(){
       ctx.strokeStyle='#00091caa';ctx.lineWidth=5;ctx.stroke(path)
       ctx.strokeStyle=biomes[i].color;ctx.lineWidth=2;ctx.stroke(path)
     })
-    dots.forEach((p,i)=>circle(p,.94,game.armed[i]?'#fff':'#506887'))
+    dots.forEach((p,i)=>{
+      const ahead=(i-game.ringIndex+dots.length)%dots.length
+      if(!ahead)return
+      if(ahead<=7&&game.armed[i])circle(p,.77,ahead<4?'#fff':'#abffff')
+      else circle(p,.57,game.armed[i]?'#e0f9ff61':'#354d7052')
+    })
     const target=dots[game.ringIndex]
     ctx.lineWidth=1.4
     circle(target,3.7+2*(t%1),'#ffdc82aa',false);circle(target,2.4,'#ffca42')

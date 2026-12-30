@@ -4,6 +4,7 @@ import { createFlags } from './pure/flags.js'
 import { weather, defaultWeather } from './pure/weather.js'
 import { tiers, resolvePixelRatio } from './pure/quality.js'
 import { damp, chaseFov } from './pure/camera.js'
+import {afterburnerState,speedLineIntensity} from './pure/afterburner.js'
 import { createSky } from './world/sky.js'
 import { materials } from './world/textures.js'
 import { buildCity } from './world/city.js'
@@ -38,6 +39,7 @@ export function App(capture){
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.info.autoReset=false
   const world=new T.Scene(), camera=new T.PerspectiveCamera(58,1,.22,3100)
+  camera.layers.enable(1)
   const layout=cityLayout(), sky=createSky(world,renderer), lib=materials(sky)
   const city=buildCity(world,layout,lib)
   const vehicles=airTraffic(world,layout.lanes,lib), player=hoverCar(world,lib)
@@ -55,9 +57,19 @@ export function App(capture){
   const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)}
   let records=readRecords(storage),hudHidden=false
   const prior={},camFrame={},farFrame={}
+  const exhaust=()=>afterburnerState({speed:car.speed,power:car.power,boost:game.boost,turbo:game.turbo})
+  const targetFov=()=>chaseFov(car.speed,game.boost,game.turbo)
+  const lineTarget=()=>speedLineIntensity(car.speed,game.boost,game.turbo)
+  function fxState(){
+    const {level,lengthScale}=exhaust()
+    const effects=energy.state()
+    const {visible,text}=effects.ping
+    return {afterburner:{level,lengthScale},fovTarget:targetFov(),speedLine,...effects,
+      ping:{visible:visible&&!hudHidden&&!drawerOpen,text}}
+  }
   function onPass(event){
     if(event.hit){
-      energy.fire(event.ring,car)
+      energy.fire(event.ring,car,event.combo)
       audio.chime(event.combo)
     }
     if(event.lap){
@@ -66,10 +78,10 @@ export function App(capture){
     }
   }
   function simulate(dt){
-    clock+=dt
+    clock+=dt;energy.step(dt)
     if(mode==='orbit'){orbit.step(dt,pos);return}
     prior.travel=car.travel;prior.s=car.s;prior.alt=car.alt;prior.lateral=car.lateral
-    tickRace(game,dt);energy.step(dt)
+    tickRace(game,dt)
     const impact=drive.step(dt,clock,game)
     const biome=biomeAt(car.s)
     if(biome!==biomeAt(prior.s))meter.enter(biome.name,clock)
@@ -79,7 +91,11 @@ export function App(capture){
     checkRings(game,prior,car,onPass)
     spray.step(dt,car)
     followAlt=damp(followAlt,car.alt,16,dt)
-    const target=chaseFov(car.speed,game.boost,game.turbo)
+    const target=targetFov()
+    pull=damp(pull,game.turbo>0?.8:game.boost>0?.35:0,9,dt)
+    rumble=damp(rumble,game.turbo>0?1:0,16,dt)
+    speedLine=damp(speedLine,lineTarget(),14,dt)
+    if(speedLine<.0001)speedLine=0
     driveFov=damp(driveFov,target,target>driveFov?13:3.8,dt)
   }
   function advance(seconds){
@@ -105,7 +121,7 @@ export function App(capture){
   window.addEventListener('resize',requestResize)
   window.visualViewport?.addEventListener('resize',requestResize)
   const fromPos=new T.Vector3(),fromRot=new T.Quaternion(), look=new T.Vector3(), pos=new T.Vector3()
-  let prevFov=58, followAlt=car.alt, driveFov=58
+  let prevFov=58, followAlt=car.alt, driveFov=58, pull=0, rumble=0, speedLine=0, remainder=0
   function transition(){
     fromPos.copy(camera.position); fromRot.copy(camera.quaternion)
     prevFov=camera.fov;moving=capture||paused?1:0
@@ -136,7 +152,7 @@ export function App(capture){
       }
     }else{
       const high=followAlt/58
-      let back=narrow?10.6:9.35
+      let back=(narrow?10.6:9.35)+pull
       let height=followAlt+3.95+high*2.65
       // Keep the camera on the same side of a deck until the tail clears it.
       for(const b of layout.bridges){
@@ -154,8 +170,8 @@ export function App(capture){
       }
       const stats=drive.physics.stats
       const shake=.13*stats.impact*stats.shake/.22
-      const offset=car.heading*2+shake*Math.sin(91*clock)
-      camera.position.set(car.x-car.tx*back+car.nx*offset,height+shake*Math.sin(126*clock),car.z-car.tz*back+car.nz*offset)
+      const offset=car.heading*2+shake*Math.sin(91*clock)+rumble*(.035*Math.sin(clock*83)+.018*Math.sin(clock*121))
+      camera.position.set(car.x-car.tx*back+car.nx*offset,height+shake*Math.sin(126*clock)+rumble*.04*Math.sin(clock*107),car.z-car.tz*back+car.nz*offset)
       sample(car.s+17,camFrame)
       const curve=Math.atan2(camFrame.tx*car.nx+camFrame.tz*car.nz,camFrame.tx*car.tx+camFrame.tz*car.tz)
       const tilt=Math.atan2(height-car.alt,back)
@@ -174,7 +190,7 @@ export function App(capture){
   function refresh(){
     if(!locked||dirtyPose)updateCamera(0)
     audio.update(car,game,climate,sampleBiome(car.s))
-    meter.update(car,game,clock,true);dirty=true
+    meter.update(car,game,clock,true,energy.state().ping);dirty=true
   }
   function frame(now,once=false){
     const elapsed=last?Math.max(0,(now-last)*.001):0
@@ -182,24 +198,25 @@ export function App(capture){
     const dt=paused||once?0:Math.min(.1,elapsed)
     if(resizeNeeded||deviceRatio!==window.devicePixelRatio)resize()
     if(dt){
-      const n=Math.ceil(dt*60)
-      for(let i=0;i<n;i++)simulate(dt/n)
+      remainder+=dt
+      while(remainder>=1/60){simulate(1/60);remainder-=1/60}
     }
     if(!locked||dirtyPose)updateCamera(dt)
     dirtyPose=false
-    const w=sky.update(dt,effective,car,clock)
+    const effects=energy.state()
+    const w=sky.update(dt,effective,car,clock,effects.exposurePulse)
     lib.update(w,effective.pbr)
     fog(w,effective.atmosphere)
-    city(w,clock,car,game);vehicles(w,clock);player.update(car,clock,car.power)
+    city(w,clock,car,game);vehicles(w,clock);player.update(car,clock,exhaust(),energy.color,effects.rimFlash)
     water.update(w,clock,car,game);shafts(w,clock,effective.volumetric);drops.update(w,clock,tiers[quality].rain)
-    energy.draw(game,clock,size.y,effective.atmosphere?w.density:0)
+    energy.draw(game,clock,effective.atmosphere?w.density:0)
     spray.draw(size.y)
     audio.update(car,game,climate,sampleBiome(car.s))
     renderer.info.reset()
     mirror.render(camera,effective.planarReflection)
-    post.render(world,effective.dof,camera.position.distanceTo(player.root.position),car.speed,mode==='orbit')
+    post.render(world,effective.dof,camera.position.distanceTo(player.root.position),car.speed,mode==='orbit',clock,speedLine)
     meter.render(once||paused?0:elapsed,renderer.info.render,dirty||once)
-    if(!hudHidden)meter.update(car,game,clock,dirty||once)
+    if(!hudHidden)meter.update(car,game,clock,dirty||once,effects.ping)
     dirty=false
   }
   let locked=false,dirtyPose=false
@@ -220,12 +237,12 @@ export function App(capture){
       camera:camera.position.toArray(),time:clock,dpr:renderer.getPixelRatio(),
       ...game,armed:game.armed.slice(),circuitLength:L,...environment(),s:car.s,lateral:car.lateral,alt:car.alt,altitude:car.alt,vy:car.vy,pitch:car.pitch,
       ringsTotal:rings.length,nextRing:rings[game.ringIndex],nextRingDistance:ringGuide(car,rings[game.ringIndex]).distance,
-      collision:{...drive.physics.stats},wakeParticles:spray.count,burstParticles:energy.count,axes:{...drive.axes},
+      fx:fxState(),collision:{...drive.physics.stats},wakeParticles:spray.count,burstParticles:energy.count,axes:{...drive.axes},
       hudHidden,audio:audio.state(),records:{...records}}),
     teleport(params){
       drive.place(params);meter.dismiss();spray.reset()
       if(params.s!=null)game.ringIndex=nextIndex(car.s)
-      followAlt=car.alt;driveFov=chaseFov(car.speed,game.boost,game.turbo)
+      followAlt=car.alt;driveFov=targetFov();speedLine=lineTarget()
       dirtyPose=true;refresh()
     },
     advance,
@@ -234,7 +251,7 @@ export function App(capture){
     restart(){
       api.setMode('drive');api.setDrawer(false)
       drive.reset();Object.assign(game,race());clock=0
-      followAlt=car.alt;driveFov=58;moving=1
+      followAlt=car.alt;driveFov=58;moving=1;pull=rumble=speedLine=remainder=0
       energy.reset();spray.reset();meter.clear();refresh()
     },
     setHudHidden(v){
@@ -265,7 +282,7 @@ export function App(capture){
     setTechnique(k,v){flags.set(k,v);sync()},
     setAllTechniques(v){flags.setAll(v);sync()},
     setDrawer(v){drawerOpen=!!v&&!hudHidden;if(v)drive.release();sync()},
-    setSpeed(s){drive.setSpeed(s);driveFov=chaseFov(car.speed);dirty=true},
+    setSpeed(s){drive.setSpeed(s);driveFov=targetFov();speedLine=lineTarget();dirty=true},
     setOrbit(params){api.setMode('orbit');orbit.set(params);moving=1;dirty=true},
     setCameraPose(name){
       if(!['hero','canal','closeup','aerial','panorama'].includes(name))return
