@@ -17,3 +17,7 @@ export function chimeNotes(combo){
   const notes=[0,2,4,7,9],index=clamp(Math.floor((combo-1)/2),0,10)
   return Array.from({length:4},(_,i)=>60+12*Math.floor((i+index)/5)+notes[(i+index)%5])
 }
+export const soundModes=['all','sfx','mute']
+export const nextMode=mode=>soundModes[(soundModes.indexOf(mode)+1)%3]
+export const modeLabel=mode=>({all:'全开',sfx:'仅音效',mute:'静音'})[mode]
+export const busGains=mode=>({master:masterGain(mode==='mute'),music:mode==='all'?.42:0,sfx:+(mode!=='mute')})

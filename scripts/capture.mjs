@@ -1,17 +1,18 @@
-import {createServer} from 'node:http'
+import {createServer,get} from 'node:http'
 import {mkdtemp,readFile,writeFile,rm,mkdir} from 'node:fs/promises'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {extname,resolve} from 'node:path'
 import {strict as assert} from 'node:assert'
 
+const local='http:'+'//127.0.0.1'
 const root=resolve('dist'), start=Date.now()
 const report={screenshots:[],consoleErrors:0,pageExceptions:0,logErrors:0,failedRequests:0,externalRequests:0,issues:[],warnings:[]}
 const quick=process.argv.includes('--quick'),check=process.argv.includes('--controls')
 const output='screenshots'
 await mkdir(output,{recursive:true})
 const server=createServer(async(req,res)=>{
-  const route=new URL(req.url,'http://127.0.0.1').pathname
+  const route=new URL(req.url,local).pathname
   if(route==='/favicon.ico'){res.writeHead(204);res.end();return}
   const file=resolve(root,'.'+(route==='/'?'/index.html':route))
   try{
@@ -23,7 +24,7 @@ const server=createServer(async(req,res)=>{
 })
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
-const site='http://127.0.0.1:'+server.address().port+'/?capture=1'
+const site=local+':'+server.address().port+'/?capture=1'
 const profile=await mkdtemp('/tmp/city2186-')
 const chrome=spawn('/usr/lib/chromium/chromium',[
   '--headless=new','--no-sandbox','--disable-dev-shm-usage','--hide-scrollbars',
@@ -84,13 +85,10 @@ async function photo(name,code=''){
   const file=name+'.png', width=png.readUInt32BE(16),height=png.readUInt32BE(20)
   const {drawCalls,triangles,mode,weather,quality,effective,time}=state
   const {s,lateral,speed,altitude,ringIndex,ringsPassed,nextRingDistance,combo,score,boost,turbo,turboCharge,
-    district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov}=state
+    biome,biomeName,biomeFrom,biomeTo,biomeMix,district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov}=state
   report.screenshots.push({file,width,height,drawCalls,triangles,mode,weather,quality,effective,time,
     s,lateral,speed,altitude,ringIndex,ringsPassed,nextRingDistance,combo,score,boost,turbo,turboCharge,
-    district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov})
-  if(name.startsWith('01-'))assert.ok(combo===2&&ringsPassed===2&&nextRingDistance>=35&&nextRingDistance<=70)
-  if(name.startsWith('03-'))assert.ok(combo>=2&&boost>=1.6&&boost<=1.85&&burstParticles>0)
-  if(name.startsWith('08-'))assert.ok(turbo>0&&speed>60)
+    biome,biomeName,biomeFrom,biomeTo,biomeMix,district,drawerOpen,hudHidden,burstParticles,wakeParticles,fov})
   await writeFile(output+'/'+file,png)
   console.log(file,width,height,drawCalls+' calls',triangles+' tris',Date.now()-start+' ms')
   assert.deepEqual([width,height],name.includes('landscape')?[1688,780]:name.includes('mobile')?[780,1688]:[1280,720])
@@ -109,7 +107,13 @@ try{
     })
     chrome.once('exit',()=>{clearTimeout(timer);reject(Error('Chromium stopped'))})
   })
-  const targets=await (await fetch('http://127.0.0.1:'+port+'/json')).json()
+  const targets=await new Promise((resolve,reject)=>{
+    get(local+':'+port+'/json',res=>{
+      let raw=''
+      res.on('data',chunk=>{raw+=chunk})
+      res.on('end',()=>resolve(JSON.parse(raw)))
+    }).on('error',reject)
+  })
   socket=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl)
   await once(socket,'open')
   socket.onmessage=receive
@@ -124,23 +128,18 @@ try{
   report.renderer=await evaluate(`(()=>{const gl=document.querySelector('canvas').getContext('webgl2');const ext=gl.getExtension('WEBGL_debug_renderer_info');return gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)})()`)
   console.log(report.renderer)
   const initial=await evaluate('__city.state()')
-  Object.assign(report,{circuitLength:initial.circuitLength,ringCount:initial.ringsTotal,distinctDistricts:initial.districts})
+  Object.assign(report,{circuitLength:initial.circuitLength,ringCount:initial.ringsTotal,biomeCount:initial.biomes.length,distinctBiomes:initial.biomes})
   if(!check){
-    const two=hero+`;c.teleport({s:0,alt:4,lateral:0,speed:24});c.advance(3.25);
-      c.teleport({s:195,lateral:-6,alt:4.8,speed:33});c.advance(.42)`
-    const morning=two+`;c.teleport({alt:9,lateral:1,speed:27});c.advance(2.25)`
-    await photo('01-mobile-default-rings',morning)
-    await photo('02-mobile-elevated-view',hero+';c.teleport({s:2233,lateral:5,alt:42,speed:38})')
-    await photo('03-mobile-ring-boost',two)
-    await photo('04-mobile-rain-night',hero+";c.setWeather('rain');c.teleport({s:15,alt:3.2,speed:21});c.advance(.65)")
-    await photo('05-mobile-drawer',morning+";c.setDrawer(true)")
+    const trial=hero+`;c.teleport({s:4,alt:4,speed:22});c.advance(3.25);
+      c.teleport({s:237,lateral:-8,alt:38,speed:29});c.advance(2.5)`
+    const pose=(s,alt,speed,lateral=0)=>trial+`;c.teleport({s:${s},alt:${alt},speed:${speed},lateral:${lateral}})`
+    await photo('01-mobile-biome1-neon',pose(659,10,32))
+    await photo('02-mobile-biome2-abyss',pose(1618,10,30))
+    await photo('03-mobile-biome3-solaris',pose(2824,14,31))
+    await photo('04-mobile-biome4-orbital',pose(3818,50,38,-6))
+    await photo('05-mobile-transition-horizon',pose(1150,10,30,2))
     await metrics(false)
-    await photo('06-desktop-circuit',hero+';c.advance(18.3);c.teleport({s:681,lateral:-3,alt:10,speed:34})')
-    await metrics(true)
-    await photo('07-mobile-hud-hidden',hero+";c.setHudHidden(true);c.teleport({s:1596,lateral:1,alt:6,speed:18});c.setWeather('dusk')")
-    await photo('08-mobile-turbo',morning+';c.setHudHidden(false);c.triggerTurbo();c.advance(.3)')
-    await metrics(true,844,390)
-    await photo('09-mobile-landscape',hero+';c.teleport({s:733,lateral:-2,alt:8,speed:42})')
+    await photo('06-desktop-odyssey',pose(2210,10,30))
   }
   if(!quick){
     await metrics(true)

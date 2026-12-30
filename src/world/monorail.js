@@ -10,11 +10,11 @@ export function monorail(scene, path, m) {
   const stripe=m.light(0x65f5ff,2), lamp=m.light(0xff3e27,6)
   const frame=m.surface('steel',0xcbdde6)
   const pane=m.surface('steel',0x284358,0,{roughness:.37,emissive:0x158bad,emissiveIntensity:1})
-  const n=540
+  const n=400
   const profile=[[-1.35,0],[1.35,0],[1.35,-.34],[.76,-.56],[.63,-1.12],[-.63,-1.12],[-.76,-.56],[-1.35,-.34],[-1.35,0]]
   const sections=Array.from({length:n+1},(_,i)=>{
     const p=rail.sampleAt(i/n), v=rail.tangent(i/n)
-    if(i%8===0) {
+    if(i%8===0&&Math.abs(p.x)>29) {
       box(m.stone,p.x,p.y/2,p.z,.87,p.y,.94)
       box(m.steel,p.x,p.y-1.7,p.z,1.68,1.85,1.9)
     }

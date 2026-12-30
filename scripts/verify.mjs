@@ -6,8 +6,11 @@ assert.doesNotMatch(readFileSync('dist/index.html','utf8'),/https?:\/\//i)
 const shots='screenshots/'
 const report=JSON.parse(readFileSync(shots+'report.json','utf8'))
 const files=report.screenshots.map(s=>s.file)
-const required=['01-mobile-default-rings','02-mobile-elevated-view','03-mobile-ring-boost',
-  '04-mobile-rain-night','05-mobile-drawer','06-desktop-circuit']
+const html=readFileSync('index.html','utf8')
+for(const id of ['hudPill','menu','drawer','soundModes','telemetry','biomeToast'])assert.ok(html.includes('id="'+id+'"'))
+assert.doesNotMatch(html,/id="(race|stats|open|speedometer)"/)
+const required=['01-mobile-biome1-neon','02-mobile-biome2-abyss','03-mobile-biome3-solaris',
+  '04-mobile-biome4-orbital','05-mobile-transition-horizon','06-desktop-odyssey']
 assert.deepEqual(files.slice(0,6),required.map(s=>s+'.png'))
 for(const key of ['consoleErrors','pageExceptions','logErrors','failedRequests','externalRequests'])assert.equal(report[key],0)
 if(report.controlsRun){
@@ -16,10 +19,15 @@ if(report.controlsRun){
 }
 assert.equal(report.issues.length,0)
 assert.equal(report.failure,undefined)
-assert.ok(report.controls?.passed>=40)
-assert.equal(report.ringCount,20)
-assert.ok(report.circuitLength>=2400&&report.circuitLength<=3000)
-assert.equal(new Set(report.distinctDistricts).size,4)
+assert.ok(report.controls?.passed>=56)
+assert.ok(report.ringCount>=24&&report.ringCount<=28)
+for(const id of ['hudMinimal','hudDrawer','menuToggle','eyeHidden','soundModes','audioMusic','musicBiomeMorph','biomeToast','biomeTransition','radarBiomes']){
+  assert.ok(report.controls.checks[id],id)
+}
+assert.equal(report.biomeCount,4)
+assert.deepEqual(report.distinctBiomes,['neon','abyss','solaris','orbital'])
+assert.ok(report.circuitLength>=4000&&report.circuitLength<=4800)
+assert.equal(new Set(report.distinctBiomes).size,4)
 const sizes={}
 function directory(path){
   for(const entry of readdirSync(path,{withFileTypes:true})){
@@ -32,17 +40,18 @@ directory('dist')
 const total=Object.values(sizes).reduce((a,b)=>a+b,0)
 assert.ok(total<=950000)
 console.log('dist',sizes,total,'bytes')
-const [morning,high,burst,rain,drawer,desktop]=report.screenshots
-for(const s of [morning,high,burst,rain,drawer,desktop]){
-  assert.equal(s.quality,'balanced');assert.ok(Object.values(s.effective).every(Boolean))
+const [neon,abyss,solaris,orbital,transition,desktop]=report.screenshots
+for(const shot of report.screenshots){
+  assert.equal(shot.quality,'balanced')
+  assert.ok(Object.values(shot.effective).every(Boolean))
+  assert.ok(!shot.drawerOpen&&!shot.hudHidden&&shot.mode==='drive')
 }
-assert.ok(morning.ringsPassed===2&&morning.combo===2&&morning.turboCharge>0)
-assert.ok(morning.nextRingDistance>=35&&morning.nextRingDistance<=70)
-assert.ok(high.altitude>=38&&high.altitude<=46)
-assert.ok(burst.boost>=1.6&&burst.boost<=1.85&&burst.combo>=2&&burst.burstParticles>0)
-assert.ok(rain.weather==='rain'&&rain.wakeParticles>0)
-assert.ok(drawer.drawerOpen&&!morning.drawerOpen)
-assert.ok(desktop.mode==='drive')
+assert.deepEqual([neon,abyss,solaris,orbital].map(s=>s.biome),report.distinctBiomes)
+assert.ok(1150-neon.s>=400&&1150-neon.s<=600)
+assert.ok(3336.726-solaris.s>=400&&3336.726-solaris.s<=600)
+assert.ok(orbital.altitude>=42&&orbital.altitude<=52)
+assert.equal(transition.biomeMix,.5)
+assert.equal(desktop.width,1280)
 assert.ok(Object.values(report.controls.techniques).length===5)
 for(const change of Object.values(report.controls.techniques))assert.ok(change.mean>.1&&change.max>20)
 

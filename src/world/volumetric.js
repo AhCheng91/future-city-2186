@@ -1,11 +1,13 @@
-import {point,L} from '../pure/circuit.js'
+import {biomes,palettes} from '../pure/biomes.js'
+import {point} from '../pure/circuit.js'
 import * as T from 'three'
 import { mulberry32 } from '../pure/prng.js'
 
 export function volumetric(scene){
   const rand=mulberry32(217)
-  const beams=Array.from({length:44},(_,i)=>{
-    const p=point((i+.22)*L/44,(i%2?1:-1)*(6+rand()*11))
+  const beams=Array.from({length:48},(_,i)=>{
+    const b=biomes[Math.floor(i/12)]
+    const p=point(b.start+(i%12+.22)*(b.end-b.start)/12,(i%2?1:-1)*(6+rand()*11))
     return [p.x,p.z,64+rand()*64,5+rand()*10,(i%4===1?-.58:.64),.64+rand()*.44]
   })
   const u={
@@ -24,9 +26,9 @@ export function volumetric(scene){
     vertexShader:`
       uniform float time,slope;
       attribute vec4 shaft;attribute vec3 info;
-      varying vec2 v;varying float strength,seed;
+      varying vec2 v;varying float strength,seed;varying vec3 hue;
       void main(){
-        v=uv;seed=info.z;
+        hue=instanceColor;v=uv;seed=info.z;
         float h=v.y*shaft.z;
         float s=info.x+slope;
         vec3 center=vec3(shaft.x-h*s,h,shaft.y-h*.23);
@@ -43,7 +45,7 @@ export function volumetric(scene){
     fragmentShader:`
       uniform float time,rain,gain;
       uniform vec3 color1,color2;
-      varying vec2 v; varying float strength,seed;
+      varying vec2 v; varying float strength,seed;varying vec3 hue;
       float hash(float k){return fract(sin(k)*4375.545);}
       float noise(float k){
         return mix(hash(floor(k)),hash(floor(k)+1.),smoothstep(0.,1.,fract(k)));
@@ -54,9 +56,14 @@ export function volumetric(scene){
         float a=(1.-smoothstep(.03,.5,abs(v.x-.5)))*smoothstep(.0,.26,v.y)*(1.-smoothstep(.63,1.,v.y));
         float grain=fract(dot(gl_FragCoord.xy,vec2(.7548,.5698)))-.5;
         vec3 c=mix(color1,color2,mod(floor(seed+.5),2.));
-        gl_FragColor=vec4(c*gain,max(0.,a*strength*threads*(.47+v.y)+grain*.006));
+        gl_FragColor=vec4(mix(c,hue,.31)*gain,max(0.,a*strength*threads*(.47+v.y)+grain*.006));
       }`
   }),beams.length)
+  for(let i=0;i<beams.length;i++){
+    const palette=palettes[biomes[Math.floor(i/12)].id]
+    mesh.setColorAt(i,new T.Color(i%2?palette.secondary:palette.beam))
+  }
+  mesh.instanceColor.needsUpdate=true
   mesh.material.forceSinglePass=true
   mesh.frustumCulled=false
   const points=[]

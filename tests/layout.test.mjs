@@ -18,29 +18,29 @@ test('伪随机数范围与回放',()=>{
 })
 test('同一城市种子可回放',()=>assert.deepEqual(cityLayout(2186),layout))
 test('种子影响街区',()=>assert.notDeepEqual(cityLayout(7).buildings,buildings))
-test('建筑数量符合预算',()=>assert.ok(buildings.length>=380&&buildings.length<=520))
+test('建筑数量符合预算',()=>assert.ok(buildings.length>=130&&buildings.length<=170))
 test('建筑轮廓与水岸至少间隔两米',()=>{
   for(const seed of [2186,1,17,925]){
     for(const v of cityLayout(seed).buildings)assert.ok(Math.abs(v.lateral)-v.w/2>=canalHalfWidth+embankmentWidth+4)
   }
 })
 test('三种建筑原型齐备',()=>assert.deepEqual(new Set(buildings.map(v=>v.type)),new Set(prototypes)))
-test('楼高均在合法区间',()=>assert.ok(buildings.every(v=>v.h>=25&&v.h<=235)))
-test('核心区平均更高',()=>{
+test('楼高均在合法区间',()=>assert.ok(buildings.every(v=>v.h>=60&&v.h<=214)))
+test('远排平均更高',()=>{
   const mean=a=>a.reduce((n,v)=>n+v.h,0)/a.length
-  assert.ok(mean(buildings.filter(v=>v.district==='canyon'))>mean(buildings.filter(v=>v.district==='plaza'))+30)
+  assert.ok(mean(buildings.filter(v=>v.row===2))>mean(buildings.filter(v=>v.row===0))+30)
 })
 test('两岸建筑数量均衡',()=>assert.ok(Math.abs(buildings.filter(v=>v.side<0).length-buildings.length/2)<4))
-test('三座廊桥净空、跨度和桥面层',()=>{
-  assert.equal(bridges.length,3)
-  for(const b of bridges)assert.ok(b.s>680&&b.s<1360&&b.base>=14&&b.base<=26&&b.h>=3&&b.h<=5)
-  assert.equal(new Set(bridges.map(b=>b.base)).size,3)
+test('两座廊桥净空、跨度和桥面层',()=>{
+  assert.equal(bridges.length,2)
+  for(const b of bridges)assert.ok(b.s>300&&b.s<1150&&b.base>=14&&b.base<=26&&b.h>=3&&b.h<=5)
+  assert.equal(new Set(bridges.map(b=>b.base)).size,2)
 })
 test('天桥地块未被普通建筑侵占',()=>{
   for(const b of bridges)for(const v of buildings.filter(v=>!v.row))assert.ok(Math.abs(v.s-b.s)>=24)
 })
 test('巨塔高于双塔',()=>{
-  assert.ok(spire.height>=280&&spire.height<=320&&spire.height>bridges[0].towerHeight)
+  assert.ok(spire.height>=230&&spire.height<=320&&spire.height>bridges[0].towerHeight)
   assert.ok(Math.abs(spire.lateral)>canalHalfWidth)
 })
 test('主景覆盖且合法',()=>{
@@ -49,8 +49,8 @@ test('主景覆盖且合法',()=>{
   assert.equal(new Set(platforms.map(p=>p.y)).size,platforms.length)
 })
 test('单轨控制点高度与盘升',()=>{
-  assert.ok(track.length>=100&&track.every(p=>p.y>12&&p.y<22))
-  assert.ok(Math.max(...track.map(p=>p.y))>21)
+  assert.ok(track.length>=100&&track.every(p=>p.y>12&&p.y<=67))
+  assert.ok(Math.max(...track.map(p=>p.y))>58)
 })
 test('飞行车道高度唯一',()=>{
   assert.ok(lanes.length>=4&&lanes.length<=6)
@@ -64,7 +64,7 @@ test('弧长表从零开始严格递增',()=>{
   assert.equal(rail.lengths[0],0)
   for(let i=1;i<rail.lengths.length;i++)assert.ok(rail.lengths[i]>rail.lengths[i-1])
 })
-test('弧长总长合理',()=>assert.ok(rail.length>2500&&rail.length<2750))
+test('弧长总长合理',()=>assert.ok(rail.length>2140&&rail.length<2300))
 test('环线首尾精确闭合',()=>assert.deepEqual(rail.sampleAt(0),rail.sampleAt(1)))
 test('单轨平滑穿越接缝',()=>assert.ok(dist(rail.tangent(.99999),rail.tangent(.00001))<.01))
 test('任意弧长的切线长度为一',()=>{

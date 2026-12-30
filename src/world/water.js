@@ -1,4 +1,5 @@
 import {strip} from './strips.js'
+import {biomes,sampleBiome,ease} from '../pure/biomes.js'
 import * as T from 'three'
 import { canvas, texture } from './textures.js'
 import { mulberry32 } from '../pure/prng.js'
@@ -13,11 +14,11 @@ export function canal(scene) {
   const noise=texture(ctx,false)
   noise.anisotropy=1
   const u={
-    reflection:{value:null},matrix:{value:new T.Matrix4()},useMirror:{value:false},waves:{value:noise},
+    edge:{value:null},heat:{value:0},bio:{value:0},reflection:{value:null},matrix:{value:new T.Matrix4()},useMirror:{value:false},waves:{value:noise},
     deep:{value:null},sky:{value:null},sun:{value:null},lightDir:{value:new T.Vector3()},
     rain:{value:0},time:{value:0},power:{value:0},craft:{value:new T.Vector2()},
   }
-  const surface=new T.Mesh(strip((w,j)=>[j?w:-w,0]),new T.ShaderMaterial({
+  const surface=new T.Mesh(strip((w,j)=>[j?w:-w,0],0,biomes[3].start),new T.ShaderMaterial({
     uniforms:u,
     vertexShader:`
       varying vec2 ribbon; varying vec3 world; varying vec4 proj;
@@ -31,7 +32,7 @@ export function canal(scene) {
       varying vec2 ribbon; varying vec3 world; varying vec4 proj;
       uniform sampler2D reflection,waves;
       uniform float rain,time,power;uniform vec2 craft;
-      uniform vec3 sun,sky,deep,lightDir;
+      uniform vec3 sun,sky,deep,lightDir,edge;uniform float heat,bio;
       uniform bool useMirror;
       vec2 field(vec2 p){
         return texture2D(waves,p/256.).xy-.5;
@@ -48,6 +49,7 @@ export function canal(scene) {
         vec2 p=world.xz, drift=vec2(time*.33,time*.73);
         vec2 wave=field(vec2(ribbon.y*36.,ribbon.x*2.)-drift)+field(p*vec2(2.,9.)+drift*2.)*.57;
         wave+=field(p*vec2(5.,22.)-drift*3.)*.29;
+        wave.x+=heat*.43*sin(p.y*.81+time*1.3+sin(p.x*1.4-time));
         if(rain>.01) wave+=rain*(ripples(p*1.5)+ripples(p*.97+.3))*.86;
         vec3 normal=normalize(vec3(wave.x*.135,1.,wave.y*.22));
         float f=pow(1.-max(0.,dot(view,normal)),3.);
@@ -57,17 +59,19 @@ export function canal(scene) {
           vec2 uv=proj.xy/proj.w*.5+.5;
           vec2 perturb=wave*vec2(.023,.046)*(.2+min(1.,view.y*5.));
           vec3 mirror=texture2D(reflection,clamp(uv+perturb,.001,.999)).rgb;
-          color=mix(deep*.72,mirror*vec3(.54,.67,.79),.56+.39*f);
+          color=mix(deep*.72,mirror*mix(vec3(.54,.67,.79),vec3(.96,.74,.45),heat),.56+.39*f);
           float glitter=pow(max(0.,dot(ray,lightDir)),780.);
           color+=glitter*sun*1.55*(1.-rain);
         }
+        float crestHeat=smoothstep(-.26,.36,wave.y+.2*wave.x);
+        color+=bio*vec3(.018,.32,.22)*(.54+wave.y*.6)+heat*(vec3(.045,.21,.27)+vec3(.18,.079,.015)*crestHeat);
         // Fine capillary crests become visible towards the bottom of the frame.
         float nearWater=smoothstep(.12,.62,view.y);
         float crest=smoothstep(.13,.51,wave.y+.23*wave.x);
         color*=1.+nearWater*(wave.y*.54+wave.x*.16);
         color+=nearWater*crest*mix(sky,sun,.25)*(.13+rain*.36);
         float foam=smoothstep(18.43,19.,abs(ribbon.y-.5)*38.+wave.x*.39);
-        color+=vec3(.46,.68,.77)*foam*(.7+wave.y)*(.82-rain*.52);
+        color+=edge*foam*3.1*(.7+wave.y)*(.82-rain*.52);
         // Project fine longitudinal energy lines onto the water during a sprint.
         if(power>.001){
           float range=length(craft-world.xz);
@@ -80,11 +84,15 @@ export function canal(scene) {
   }))
   scene.add(surface)
   return {surface, update(w,t,car,g){
+    const sample=sampleBiome(car.s),k=ease(sample.mix)
+    const weight=i=>+(sample.from===i)*(1-k)+ +(sample.to===i)*k
+    surface.visible=sample.from!==3||sample.to!==3
+    u.edge.value=w.beam;u.heat.value=weight(2);u.bio.value=weight(1)
     u.power.value=Math.min(1,Math.max(g.boost,g.turbo)*2)
     u.craft.value.set(car.x,car.z)
     u.time.value=t
     u.rain.value=w.rain
-    u.lightDir.value.set(w.sunX,w.sunY,-1).normalize()
+    u.lightDir.value.set(car.tx+w.sunX*car.nx,w.sunY,car.tz+w.sunX*car.nz).normalize()
     u.deep.value=w.deep;u.sky.value=w.sky;u.sun.value=w.sun
   }}
 }

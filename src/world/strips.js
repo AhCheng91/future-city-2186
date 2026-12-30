@@ -1,15 +1,16 @@
 import * as T from 'three'
-import {L,point,waterWidth} from '../pure/circuit.js'
+import {L,point} from '../pure/circuit.js'
+import {sectionWidth} from '../pure/biomes.js'
 
-// Two vertices per cross section. Duplicate the first pair at an integral UV period.
-export function strip(section){
-  const pos=[],uv=[],indices=[],p={},steps=680
+// Bank profiles share vertices at each boundary, including the lap seam.
+export function strip(section,start=0,end=L,steps=Math.ceil((end-start)/5)){
+  const pos=[],uv=[],indices=[],p={}
   for(let i=0;i<=steps;i++){
-    const s=L*i/steps
+    const s=start+(end-start)*i/steps
     for(let j=0;j<2;j++){
-      const [l,y]=section(waterWidth(s),j)
+      const [l,y]=section(sectionWidth(s),j,s)
       point(s,l,y,p)
-      pos.push(p.x,p.y,p.z);uv.push(i*128/steps,j)
+      pos.push(p.x,p.y,p.z);uv.push(s*204/L,j)
     }
     const k=i*2
     if(i)indices.push(k-2,k-1,k,k,k-1,k+1)

@@ -9,6 +9,7 @@ export function planarReflection(renderer,scene,water,rain){
     target.setSize(Math.max(1,Math.floor(w*scale)),Math.max(1,Math.floor(h*scale)))
   }
   function render(camera,enabled){
+    enabled=enabled&&water.visible
     u.useMirror.value=enabled
     if(!enabled) return
     camera.updateMatrixWorld()

@@ -1,0 +1,517 @@
+{
+  "screenshots": [
+    {
+      "file": "01-mobile-default-rings.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 89,
+      "triangles": 373354,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 5.916666666666651,
+      "s": 297.97499999999945,
+      "lateral": 1,
+      "speed": 44.83333333333319,
+      "altitude": 9,
+      "ringIndex": 2,
+      "ringsPassed": 2,
+      "nextRingDistance": 48.025000000000546,
+      "combo": 2,
+      "score": 300,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 50,
+      "district": "neon",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 65.7619445494517
+    },
+    {
+      "file": "02-mobile-elevated-view.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 86,
+      "triangles": 373348,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0,
+      "s": 2233,
+      "lateral": 5,
+      "speed": 38,
+      "altitude": 42,
+      "ringIndex": 16,
+      "ringsPassed": 0,
+      "nextRingDistance": 56,
+      "combo": 0,
+      "score": 0,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 0,
+      "district": "viaduct",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 64.33333333333333
+    },
+    {
+      "file": "03-mobile-ring-boost.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 101,
+      "triangles": 374722,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 3.6666666666666585,
+      "s": 212.85277777777776,
+      "lateral": -6,
+      "speed": 53.16666666666661,
+      "altitude": 4.8,
+      "ringIndex": 2,
+      "ringsPassed": 2,
+      "nextRingDistance": 133.14722222222224,
+      "combo": 2,
+      "score": 300,
+      "boost": 1.8000000000000007,
+      "turbo": 0,
+      "turboCharge": 50,
+      "district": "neon",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 180,
+      "wakeParticles": 40,
+      "fov": 74.58732383599688
+    },
+    {
+      "file": "04-mobile-rain-night.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 98,
+      "triangles": 374846,
+      "mode": "drive",
+      "weather": "rain",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0.6500000000000004,
+      "s": 28.650000000000052,
+      "lateral": 0,
+      "speed": 21,
+      "altitude": 3.2,
+      "ringIndex": 0,
+      "ringsPassed": 0,
+      "nextRingDistance": 45.34999999999995,
+      "combo": 0,
+      "score": 0,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 0,
+      "district": "neon",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 88,
+      "fov": 61.5
+    },
+    {
+      "file": "05-mobile-drawer.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 89,
+      "triangles": 373354,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 5.916666666666651,
+      "s": 297.97499999999945,
+      "lateral": 1,
+      "speed": 44.83333333333319,
+      "altitude": 9,
+      "ringIndex": 2,
+      "ringsPassed": 2,
+      "nextRingDistance": 48.025000000000546,
+      "combo": 2,
+      "score": 300,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 50,
+      "district": "neon",
+      "drawerOpen": true,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 65.7619445494517
+    },
+    {
+      "file": "06-desktop-circuit.png",
+      "width": 1280,
+      "height": 720,
+      "drawCalls": 80,
+      "triangles": 344168,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 18.300000000000242,
+      "s": 681,
+      "lateral": -3,
+      "speed": 34,
+      "altitude": 10,
+      "ringIndex": 5,
+      "ringsPassed": 0,
+      "nextRingDistance": 119,
+      "combo": 0,
+      "score": 0,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 0,
+      "district": "canyon",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 63.666666666666664
+    },
+    {
+      "file": "07-mobile-hud-hidden.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 90,
+      "triangles": 377862,
+      "mode": "drive",
+      "weather": "dusk",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0,
+      "s": 1596,
+      "lateral": 1,
+      "speed": 18,
+      "altitude": 6,
+      "ringIndex": 11,
+      "ringsPassed": 0,
+      "nextRingDistance": 69,
+      "combo": 0,
+      "score": 0,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 0,
+      "district": "plaza",
+      "drawerOpen": false,
+      "hudHidden": true,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 61
+    },
+    {
+      "file": "08-mobile-turbo.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 89,
+      "triangles": 373354,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 6.21666666666665,
+      "s": 318.7849999999994,
+      "lateral": 1,
+      "speed": 71.63333333333317,
+      "altitude": 9,
+      "ringIndex": 2,
+      "ringsPassed": 2,
+      "nextRingDistance": 27.2150000000006,
+      "combo": 2,
+      "score": 300,
+      "boost": 0,
+      "turbo": 1.700000000000001,
+      "turboCharge": 0,
+      "district": "neon",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 81.44764091590119
+    },
+    {
+      "file": "09-mobile-landscape.png",
+      "width": 1688,
+      "height": 780,
+      "drawCalls": 79,
+      "triangles": 344166,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0,
+      "s": 733,
+      "lateral": -2,
+      "speed": 42,
+      "altitude": 8,
+      "ringIndex": 5,
+      "ringsPassed": 0,
+      "nextRingDistance": 67,
+      "combo": 0,
+      "score": 0,
+      "boost": 0,
+      "turbo": 0,
+      "turboCharge": 0,
+      "district": "canyon",
+      "drawerOpen": false,
+      "hudHidden": false,
+      "burstParticles": 0,
+      "wakeParticles": 0,
+      "fov": 65
+    }
+  ],
+  "consoleErrors": 0,
+  "pageExceptions": 0,
+  "logErrors": 0,
+  "failedRequests": 0,
+  "externalRequests": 0,
+  "issues": [],
+  "warnings": [],
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "circuitLength": 2719.468914507713,
+  "ringCount": 20,
+  "distinctDistricts": [
+    "neon",
+    "canyon",
+    "plaza",
+    "viaduct"
+  ],
+  "controls": {
+    "passed": 49,
+    "checks": {
+      "initialFPS": "--",
+      "audioLazy": true,
+      "stick162": {
+        "anchor": [
+          162,
+          516
+        ],
+        "home": [
+          78.6875,
+          755
+        ],
+        "end": [
+          78.6875,
+          755
+        ],
+        "speed": 9.435820065869077,
+        "lateral": 2.510341588917272
+      },
+      "stick117": {
+        "anchor": [
+          117,
+          625
+        ],
+        "home": [
+          78.6875,
+          755
+        ],
+        "end": [
+          78.6875,
+          755
+        ],
+        "speed": 18.871640131738157,
+        "lateral": 6.711787668499362
+      },
+      "audioUnlock": {
+        "unlocked": true,
+        "muted": false,
+        "contextState": "running"
+      },
+      "mute": true,
+      "rise": {
+        "alt": 9.991511653970283,
+        "vy": 10.375976601160646
+      },
+      "fall": {
+        "alt": 8.669001365224043,
+        "vy": -8.971740868986103
+      },
+      "Space": 25.491511653970292,
+      "KeyE": 25.491511653970292,
+      "ShiftLeft": 18.508488346029708,
+      "ShiftRight": 18.508488346029708,
+      "KeyQ": 18.508488346029708,
+      "multiTouch": {
+        "lateral": -3.041048387513116,
+        "speed": 9.97509589282559,
+        "alt": 10.520341235937238
+      },
+      "turboBlocked": true,
+      "turbo": {
+        "speed": 31.975095892825593,
+        "charge": 25,
+        "timer": 2
+      },
+      "KeyB": true,
+      "KeyF": true,
+      "hidden": true,
+      "restore": true,
+      "burstWake": {
+        "wake": 72,
+        "burst": 180
+      },
+      "wakeFade": true,
+      "restart": true,
+      "steering": true,
+      "braking": true,
+      "bridge": {
+        "impact": 1,
+        "exit": 844.4467142984943
+      },
+      "orbit": {
+        "from": [
+          0,
+          11.181820211698764,
+          361.0490071728336
+        ],
+        "to": [
+          -6.834671105523267,
+          11.836219930333279,
+          354.42804337363197
+        ],
+        "initial": 12,
+        "final": 9.736300138365019
+      },
+      "pinch": 5.019356176129463,
+      "rain": true,
+      "dusk": true,
+      "drawer": 0,
+      "low": true,
+      "ultra": true,
+      "allOff": true,
+      "allOn": true,
+      "balanced": true,
+      "volumetric": {
+        "mean": 4.449896706768534,
+        "percent": 14.106614817515291,
+        "max": 124
+      },
+      "pbr": {
+        "mean": 10.0211303295017,
+        "percent": 35.94050849975021,
+        "max": 156
+      },
+      "planarReflection": {
+        "mean": 19.879076256959944,
+        "percent": 42.061003767164905,
+        "max": 175.66666666666666
+      },
+      "atmosphere": {
+        "mean": 9.111427066878068,
+        "percent": 31.419775590391705,
+        "max": 104
+      },
+      "dof": {
+        "mean": 6.312588271829651,
+        "percent": 25.772808900770986,
+        "max": 110.33333333333333
+      },
+      "layout360x844": [],
+      "layout390x844": [],
+      "layout430x844": [],
+      "layout844x390": [],
+      "lap": {
+        "bestLapMs": 6183,
+        "highScore": 21000,
+        "laps": 1
+      },
+      "toastRestart": true,
+      "reload": true,
+      "persistence": true
+    },
+    "techniques": {
+      "volumetric": {
+        "mean": 4.449896706768534,
+        "percent": 14.106614817515291,
+        "max": 124
+      },
+      "pbr": {
+        "mean": 10.0211303295017,
+        "percent": 35.94050849975021,
+        "max": 156
+      },
+      "planarReflection": {
+        "mean": 19.879076256959944,
+        "percent": 42.061003767164905,
+        "max": 175.66666666666666
+      },
+      "atmosphere": {
+        "mean": 9.111427066878068,
+        "percent": 31.419775590391705,
+        "max": 104
+      },
+      "dof": {
+        "mean": 6.312588271829651,
+        "percent": 25.772808900770986,
+        "max": 110.33333333333333
+      }
+    }
+  },
+  "elapsedMs": 111823
+}

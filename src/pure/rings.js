@@ -1,12 +1,13 @@
-import {wrapS,deltaS,districtAt} from './circuit.js'
+import {wrapS,deltaS} from './circuit.js'
+import {biomeAt} from './biomes.js'
 import {reward} from './turbo.js'
 export const rings=[
-  [74,0,4],[202,-6,4.8],[346,3,5],[490,-8,18],[627,6,4],
-  [800,-3,6],[963,5,8],[1110,-6,7],[1252,9,23],[1384,-8,16],
-  [1513,4,4],[1665,-6,5],[1789,9,18],[1925,-9,26],[2055,8,31],
-  [2177,-7,39],[2289,7,44],[2409,-9,49],[2539,8,45],[2660,-5,38]
+  [74,0,4],[244,-8,38],[420,3,8],[616,-9,27],[800,4,8],[950,-8,40],[1090,1,5],
+  [1220,-4,5],[1360,9,23],[1510,-9,46],[1702,3,9],[1844,-7,24],[1974,10,43],[2120,-5,4],
+  [2264,3,4],[2420,-8,21],[2588,7,44],[2750,-5,5],[2930,6,19],[3088,-9,47],[3260,3,9],
+  [3420,-6,4.6],[3570,7,26],[3710,-8,52],[3880,5,48],[4010,-7,28],[4160,4,4.4],[4300,-5,20]
 ].map(([s,lateral,alt],id)=>Object.freeze({id,s,lateral,alt,radius:7,hitRadius:8.2,
-  district:districtAt(s).id,tier:alt<=5?'water':alt<=9?'bridge':alt<=32?'mid':'high'}))
+  biome:biomeAt(s).id,tier:alt<=5.2?'water':alt<=9.5?'bridge':alt<=32?'mid':'high'}))
 
 export function race(){
   return {ringIndex:0,ringsPassed:0,combo:0,comboTimer:0,score:0,lapTime:0,lapCount:1,

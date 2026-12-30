@@ -1,5 +1,7 @@
-import { L,point,deltaS,waterWidth,wrapS,radius,straight } from './circuit.js'
-import { railHeight,railLat } from './cityLayout.js'
+import { L,point,deltaS,wrapS,radius,straight } from './circuit.js'
+import {waterWidth,duneHeight,biomes,sectionWidth,ease} from './biomes.js'
+import {railHeight} from './cityLayout.js'
+import {closedSpline} from './spline.js'
 import { clamp } from './camera.js'
 import { climb } from './altitude.js'
 
@@ -20,17 +22,23 @@ export function colliders(layout){
       items.push(obb('tower',b.s,47*k,28,b.d+21.5,0,b.towerHeight))
     }
   }
-  const sp=layout.spire
-  items.push(obb('tower',sp.s,sp.lateral,38,38,0,sp.height))
-  for(let i=0;i<272;i++){
-    const s=i*L/272,h=railHeight(s)
-    items.push(obb('rail',s,railLat(s),2.8,10.8,h-1.1,h+.1))
+  const rail=closedSpline(layout.track)
+  for(let d=0;d<rail.length;d+=5){
+    const p=rail.sampleAt(d/rail.length),v=rail.tangent(d/rail.length)
+    const s=straight/2-p.z,flat=Math.hypot(v.x,v.z)
+    const box=obb('rail',s,p.x,2.8,5.2,p.y-1.12-Math.abs(v.y)*2.6,p.y+.1+Math.abs(v.y)*2.6)
+    items.push({...box,nx:-v.z/flat,nz:v.x/flat,tx:v.x/flat,tz:v.z/flat})
   }
-  for(const s of [1555,1665,1775]){
-    for(let j=-16;j<=16;j++){
-      const a=j*Math.PI/32, y=1+33*Math.cos(a)
-      items.push(obb('arch',s,33*Math.sin(a),5.4,3.7,y-2.6,y+2.6))
-    }
+  for(const sign of [-1,1]){
+    items.push(obb('tower',122,56*sign,23,28,0,242))
+    items.push(obb('arch',1180,81*sign,6,6,0,88))
+    for(const s of layout.ribs)items.push(obb('arch',s,64*sign,3,3,0,62))
+  }
+  for(const s of layout.supports)items.push(obb('support',s,-78,9,11,0,158))
+  for(const p of layout.landmarks){
+    if(p.clearance)continue
+    const w={tower:38,jelly:19,obelisk:68,focus:22,tether:28}[p.kind]
+    items.push(obb(p.kind,p.s,p.lateral,w,w,0,p.height))
   }
   return items
 }
@@ -63,6 +71,16 @@ export function slide(vx,vz,nx,nz){
   return {vx:vx-vn*nx,vz:vz-vn*nz,impact:clamp(-vn/28,0,1)}
 }
 export const bankLimit=(s,alt)=>alt<2.6?waterWidth(s)-1.5:46
+export function surfaceFloor(s,lateral){
+  const x=Math.abs(lateral),desert=biomes[2]
+  if(x<=desert.surface.halfWidth-1.5)return 1.8
+  if(s>=desert.start-48&&s<desert.start)return 1.8+.8*ease((s-desert.start+48)/48)
+  if(s>=desert.start&&s<desert.end){
+    const d=x-sectionWidth(s)
+    return d>0?Math.max(2.6,duneHeight(s,d)+1.32):2.6
+  }
+  return 1.8
+}
 export function collision(items){
   const count=136, step=L/count
   const bins=Array.from({length:count},(_,i)=>items.filter(b=>Math.abs(deltaS(b.s,(i+.5)*step))<77))
@@ -82,9 +100,8 @@ export function collision(items){
         assist-=t
         if(escape){
           c.vl=escape
-          // At a pier the rail can block the lateral escape. Slide below its lip.
           const gap=c.alt-railHeight(c.s)
-          if(c.lateral>railLat(c.s)&&c.lateral<railLat(c.s)+6&&gap>-3&&gap<1.3)c.vy=-12
+          if(c.s<straight&&Math.abs(c.lateral)>32&&gap>-3&&gap<1.4)c.vy=-12
         }else c.vy=resume>0?12:-12
       }
       c.travel+=c.speed*t;c.s=wrapS(c.travel)
@@ -92,6 +109,10 @@ export function collision(items){
       climb(c,assist>0&&!escape?Math.sign(resume):input,t)
       if(old>=2.6&&c.alt<2.6&&Math.abs(c.lateral)>bankLimit(c.s,2)){
         c.alt=2.6;impact=Math.max(impact,-c.vy/20);c.vy=0
+      }
+      const ground=surfaceFloor(c.s,c.lateral)
+      if(c.alt<ground&&(old>=2.6||c.s-c.speed*t<biomes[2].start)){
+        c.alt=ground;c.vy=Math.max(c.vy,0)
       }
       const limit=bankLimit(c.s,c.alt)
       if(Math.abs(c.lateral)>limit){
@@ -110,7 +131,7 @@ export function collision(items){
           active=true
           const down=c.alt+1.6-b.bottom,up=b.top+1.2-c.alt
           const y=down<up?b.bottom-1.601:b.top+1.201
-          if(y>=1.8&&y<=55&&(old+1.6<=b.bottom+.0001||old-1.2>=b.top-.0001||
+          if(y>=1.8&&y<=58&&(old+1.6<=b.bottom+.0001||old-1.2>=b.top-.0001||
             Math.min(up,down)<hit.depth)){
             c.alt=y
             impact=Math.max(impact,Math.abs(c.vy)/16)
@@ -127,7 +148,7 @@ export function collision(items){
             const vertical=b.kind==='deck'||b.kind==='rail'||b.kind==='arch'
             escape=vertical?0:-Math.sign(c.lateral||1)*20
             resume=Math.max(10,c.speed*.8)*(down<up?-1:1)
-            assist=vertical?Math.min(.65,(Math.min(up,down)+.9)/12):.72
+            assist=vertical?Math.min(.65,(Math.min(up,down)+.9)/12):.56
           }
           c.vl=v.vx;c.speed=Math.max(0,v.vz/scale)
         }

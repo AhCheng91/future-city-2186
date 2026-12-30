@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {sample,point,L,lengths,wrapS,districtAt,districts,waterWidth} from '../src/pure/circuit.js'
+import {sample,point,L,lengths,wrapS} from '../src/pure/circuit.js'
+import {biomeAt,biomes,waterWidth} from '../src/pure/biomes.js'
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const near=(a,b,e=1e-6)=>assert.ok(Math.abs(a-b)<e)
 test('全长与解析分段表',()=>{
-  assert.ok(L>=2400&&L<=3000)
+  assert.ok(L>=4000&&L<=4800)
   assert.equal(lengths.at(-1),L)
   lengths.slice(1).forEach((s,i)=>assert.ok(s>lengths[i]))
 })
@@ -41,12 +42,12 @@ test('线段采样无非相邻自交',()=>{
   }
 })
 test('四区连续无空隙，含中文名',()=>{
-  assert.deepEqual(districts.map(d=>d.id),['neon','canyon','plaza','viaduct'])
-  districts.forEach(({id,name,start,end},i)=>{
-    assert.equal(start,i?districts[i-1].end:0);assert.match(name,/\p{Script=Han}/u)
-    assert.ok(end-start>=400);assert.equal(districtAt(start+.001).id,id)
+  assert.deepEqual(biomes.map(d=>d.id),['neon','abyss','solaris','orbital'])
+  biomes.forEach(({id,name,start,end},i)=>{
+    assert.equal(start,i?biomes[i-1].end:0);assert.match(name,/\p{Script=Han}/u)
+    assert.ok(end-start>=400);assert.equal(biomeAt(start+.001).id,id)
   })
-  assert.equal(districts.at(-1).end,L)
+  assert.equal(biomes.at(-1).end,L)
 })
 test('右侧偏移在弯道始终向内',()=>{
   for(let i=0;i<L;i+=17){
@@ -54,6 +55,6 @@ test('右侧偏移在弯道始终向内',()=>{
     near(dist(a,b),14);near((b.x-a.x)*a.nx+(b.z-a.z)*a.nz,14);assert.equal(b.y,55)
   }
 })
-test('水面首尾闭合且港池放宽',()=>{
-  near(waterWidth(0),waterWidth(L));near(waterWidth(1),19);near(waterWidth(1680),29)
+test('水面首尾闭合且深海放宽',()=>{
+  near(waterWidth(0),waterWidth(L));near(waterWidth(1),19);near(waterWidth(1680),24)
 })

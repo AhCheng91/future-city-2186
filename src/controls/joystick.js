@@ -9,13 +9,11 @@ export function joystick(base){
   }
   window.addEventListener('pointerdown',e=>{
     if(!enabled||pointer!==null||e.button!==0||e.clientX>innerWidth*.58||e.clientY<innerHeight*.45||
-       e.target.closest('button,aside,#backdrop,nav,.instruments,#radar,#race,#toast')||
+       e.target.closest('button,aside,#backdrop,nav,#radar,#toast')||
        document.body.matches('.inspecting,.hud-hidden'))return
     pointer=e.pointerId;x=e.clientX;y=e.clientY
-    const home=base.parentElement.getBoundingClientRect()
-    const style=getComputedStyle(base)
-    const cx=home.x+parseFloat(style.marginLeft)+base.offsetWidth/2
-    const cy=home.bottom-parseFloat(style.marginBottom)-base.offsetHeight/2
+    const cx=base.offsetLeft+base.offsetWidth/2
+    const cy=base.offsetTop+base.offsetHeight/2
     base.style.translate=(x-cx)+'px '+(y-cy)+'px'
     base.classList.add('dragging')
     base.setPointerCapture(pointer);e.preventDefault()

@@ -24,7 +24,7 @@ export function gates(scene){
         level=world.y;
         vec4 mv=viewMatrix*world;
         visibility=exp(-pow(abs(mv.z)*fog,2.))*(1.-smoothstep(320.,650.,-mv.z));
-        float ripple=abs(float(gl_InstanceID)/20.-(1.-wave/.6));
+        float ripple=abs(float(gl_InstanceID)/${n.toFixed(1)}-(1.-wave/.6));
         tint=instanceColor*(1.+step(.001,wave)*2.*exp(-ripple*9.));
         gl_Position=projectionMatrix*mv;
       }`,

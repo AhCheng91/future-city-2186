@@ -1,0 +1,229 @@
+{
+  "screenshots": [
+    {
+      "file": "01-mobile-default.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 93,
+      "triangles": 217572,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0
+    },
+    {
+      "file": "02-mobile-after-allon.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 93,
+      "triangles": 217572,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0
+    },
+    {
+      "file": "03-mobile-before-alloff.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 52,
+      "triangles": 109652,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": false,
+        "pbr": false,
+        "planarReflection": false,
+        "atmosphere": false,
+        "dof": false
+      },
+      "time": 0
+    },
+    {
+      "file": "04-mobile-weather-dusk.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 93,
+      "triangles": 217572,
+      "mode": "drive",
+      "weather": "dusk",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0
+    },
+    {
+      "file": "05-mobile-weather-rain-night.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 92,
+      "triangles": 217572,
+      "mode": "drive",
+      "weather": "rain",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0
+    },
+    {
+      "file": "06-mobile-drawer-open.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 93,
+      "triangles": 217572,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0
+    },
+    {
+      "file": "07-mobile-orbit-closeup.png",
+      "width": 780,
+      "height": 1688,
+      "drawCalls": 71,
+      "triangles": 191568,
+      "mode": "orbit",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0
+    },
+    {
+      "file": "08-desktop-default.png",
+      "width": 1280,
+      "height": 720,
+      "drawCalls": 93,
+      "triangles": 217572,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0
+    },
+    {
+      "file": "09-desktop-after-allon.png",
+      "width": 1280,
+      "height": 720,
+      "drawCalls": 93,
+      "triangles": 217572,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0
+    },
+    {
+      "file": "10-desktop-before-alloff.png",
+      "width": 1280,
+      "height": 720,
+      "drawCalls": 52,
+      "triangles": 109652,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": false,
+        "pbr": false,
+        "planarReflection": false,
+        "atmosphere": false,
+        "dof": false
+      },
+      "time": 0
+    },
+    {
+      "file": "11-desktop-weather-rain-night.png",
+      "width": 1280,
+      "height": 720,
+      "drawCalls": 92,
+      "triangles": 217572,
+      "mode": "drive",
+      "weather": "rain",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0
+    },
+    {
+      "file": "12-desktop-drawer-open.png",
+      "width": 1280,
+      "height": 720,
+      "drawCalls": 93,
+      "triangles": 217572,
+      "mode": "drive",
+      "weather": "morning",
+      "quality": "balanced",
+      "effective": {
+        "volumetric": true,
+        "pbr": true,
+        "planarReflection": true,
+        "atmosphere": true,
+        "dof": true
+      },
+      "time": 0
+    }
+  ],
+  "consoleErrors": 0,
+  "pageExceptions": 0,
+  "logErrors": 0,
+  "failedRequests": 0,
+  "externalRequests": 0,
+  "issues": [],
+  "warnings": [],
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "elapsedMs": 40178
+}

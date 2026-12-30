@@ -63,7 +63,7 @@ function maps(type) {
         tile(normal,'rgb(128,'+blue+',254)',x,y,a,1)
       }
     }
-    if(!steel) for(let i=0;i<s;i+=64) {
+    if(!steel&&type!=='sand') for(let i=0;i<s;i+=64) {
       tile(albedo,'#47505b',0,i,s,2);tile(albedo,'#47505b',i,0,2,s)
       tile(normal,'#80d3e2',0,i,s,2);tile(normal,'#c180da',i,0,2,s)
     }
@@ -73,7 +73,7 @@ function maps(type) {
 }
 
 export function materials(sky) {
-  const textures = Object.fromEntries(['glass','steel','stone','bank'].map(k=>[k,maps(k)]))
+  const textures = Object.fromEntries(['glass','steel','stone','bank','sand'].map(k=>[k,maps(k)]))
   const swaps=[], replacements=new Map(), windows=[]
   function surface(type, tint, scale=0, settings={}) {
     const Surface=settings.clearcoat ? T.MeshPhysicalMaterial : T.MeshStandardMaterial

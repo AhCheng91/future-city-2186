@@ -24,7 +24,7 @@ test('OBB 角最近点',()=>{
   assert.ok(Math.abs(Math.hypot(hit.nx,hit.nz)-1)<1e-6)
 })
 test('曲线建筑旋转局部坐标',()=>{
-  const b=obb('building',940,-44,20,25,0,85),hit=contact(point(940,-33,5),b)
+  const b=obb('building',1340,-44,20,25,0,85),hit=contact(point(1340,-33,5),b)
   assert.ok(hit.nx*b.nx+hit.nz*b.nz>.9999)
 })
 test('去除法向速度，保留切向分量',()=>{
@@ -109,21 +109,51 @@ test('同输入确定性',()=>{
   assert.deepEqual(run(),run())
 })
 test('单轨与第二桥墩之间持续横推仍能滑离',()=>{
-  const sim=collision(boxes),c=car(948,28.7,11.8,43)
+  const sim=collision(boxes),c=car(779,28.7,11.8,43)
   for(let i=0;i<60;i++){
     c.vl+=(16-c.vl)*.12
     sim.move(c,1/60)
     for(const b of sim.nearby(c.s))free(c,b)
   }
-  assert.ok(c.s>956,c.s)
+  assert.ok(c.s>791,c.s)
 })
-test('外弯墙角反复满舵无越界与残留接触',()=>{
+test('沿岸墙角反复满舵无越界与残留接触',()=>{
   const sim=collision(boxes),c=car(857.73,-46,12.7,49,-2.2)
   for(let i=0;i<240;i++){
     c.vl+=(-22-c.vl)*.1;c.speed=Math.min(110,c.speed+.4)
     sim.move(c,1/60)
-    assert.ok(Math.abs(c.lateral)<=46&&c.alt>=1.8&&c.alt<=55)
+    assert.ok(Math.abs(c.lateral)<=46&&c.alt>=1.8&&c.alt<=58)
     for(const b of sim.nearby(c.s))free(c,b)
   }
   assert.ok(c.s>900)
 })
+test('沙海收窄前平顺抬升，无门口横向位移',()=>{
+  const sim=collision(boxes),c=car(L/2-52,19,1.8,42)
+  for(let i=0;i<82;i++){
+    const y=c.alt
+    sim.move(c,1/60)
+    assert.ok(Math.abs(y-c.alt)<.05)
+    assert.equal(c.lateral,19)
+  }
+  assert.ok(c.s>L/2&&c.alt>=2.6)
+})
+test('贴近沙丘时随地形升高，不越过高度上限',()=>{
+  const sim=collision(boxes),c=car(L/2+150,-42,3,22)
+  let highest=0
+  for(let i=0;i<360;i++){
+    sim.move(c,1/60,-1)
+    assert.ok(c.alt>=2.6&&c.alt<=58)
+    highest=Math.max(c.alt,highest)
+  }
+  assert.ok(highest>10)
+})
+
+for(const [s,half] of [[400,19],[1450,24],[2540,12],[3650,16]]){
+  test(s+' 米低空持续横推不越界',()=>{
+    const c=car(s,half-1.6,2,12,16)
+    collision(boxes).move(c,.1)
+    assert.equal(c.alt,2)
+    assert.equal(c.lateral,half-1.5)
+    assert.equal(c.vl,0)
+  })
+}

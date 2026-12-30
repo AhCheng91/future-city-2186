@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import {musicStates} from '../src/pure/musicModel.js'
+import {biomes,resolvePalette} from '../src/pure/biomes.js'
 
 export async function controls({send,evaluate,configure,metrics,hero}){
   const result={passed:0,checks:{},techniques:{}}
@@ -17,6 +19,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   const key=(type,code)=>send('Input.dispatchKeyEvent',{type,code})
   const center=sel=>evaluate(`(()=>{const r=document.querySelector('${sel}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`)
   const click=async selector=>{
+    await evaluate(`document.querySelector('${selector}').scrollIntoView({block:'nearest'})`)
     const p=await center(selector)
     await down(...p);await up(...p)
   }
@@ -25,7 +28,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
     const problems=await evaluate(`(async()=>{
       await new Promise(requestAnimationFrame)
       const problems=[]
-      const nodes=['#stats','#modes','#actions','#weather','#race','#radar','#rise','#fall','#turbo','#joystick','#speedometer','#open']
+      const nodes=['#hudPill','#sound','#eye','#menu','#radar','#rise','#fall','#turbo','#joystick','#telemetry']
       for(const [i,id] of nodes.entries()){
         const el=document.querySelector(id),a=el.getBoundingClientRect()
         if(a.x<0||a.y<0||a.right>innerWidth+.1||a.bottom>innerHeight+.1||el.scrollWidth>el.clientWidth+1)problems.push([id,a.toJSON(),el.scrollWidth])
@@ -42,6 +45,25 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   const fps=await evaluate("document.querySelector('#fps').textContent")
   check('initialFPS',fps==='--',fps)
   check('audioLazy',!(await state()).audio.unlocked)
+  const minimal=await evaluate(`(()=>{
+    const el=q=>document.querySelector(q),rect=q=>el(q).getBoundingClientRect()
+    const ids=['#hudPill','#sound','#eye','#menu','#radar','#rise','#fall','#turbo','#joystick','#telemetry']
+    const area=ids.reduce((n,q)=>n+rect(q).width*rect(q).height,0)/(innerWidth*innerHeight)
+    const center=[]
+    for(const node of document.querySelectorAll('#city *')){
+      if(node.matches('#view,header,#actions,#tools')||node.closest('#tools,#radar,#joystick,#actions,#hudPill'))continue
+      const r=node.getBoundingClientRect()
+      if(r.width&&r.height&&getComputedStyle(node).visibility==='visible'&&r.bottom>innerHeight*.1&&r.top<innerHeight*.9&&
+        r.right>innerWidth*.07&&r.left<innerWidth*.93)center.push(node.id)
+    }
+    return {area,center,top:rect('header').height,radar:rect('#radar').width,
+      closed:el('#drawer').inert&&getComputedStyle(el('#drawer')).visibility==='hidden',
+      telemetry:el('#telemetry').textContent,opacity:getComputedStyle(el('#joystick')).opacity,
+      edge:rect('#tools').right>=innerWidth-16&&rect('#tools').width<=46&&rect('#radar').bottom<=innerHeight*.16,
+      actions:el('#actions').children.length}
+  })()`)
+  check('hudMinimal',minimal.top<=44&&minimal.area<=.1&&minimal.closed&&!minimal.center.length&&minimal.actions===3&&
+    minimal.edge&&minimal.radar<=72&&/^\d+ km\/h · \d+m$/.test(minimal.telemetry)&&+minimal.opacity<=.15,minimal)
   const home=await center('#joystick')
   for(const [x,y] of [[162,516],[117,625]]){
     await down(x,y)
@@ -55,8 +77,62 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   }
   const audio=(await state()).audio
   check('audioUnlock',audio.unlocked&&audio.contextState==='running',audio)
-  await click('#mute')
-  check('mute',(await state()).audio.muted!==audio.muted)
+  await evaluate('new Promise(resolve=>setTimeout(resolve,850))')
+  const music=(await state()).audio.music
+  check('audioMusic',music.playing&&music.notes>audio.music.notes&&music.step>audio.music.step,music)
+  for(const [id,label] of [['sfx','仅音效'],['mute','静音'],['all','全开']]){
+    await click('#sound')
+    const a=(await state()).audio
+    check('cycle'+id,a.mode===id&&a.muted===(id==='mute')&&a.musicOn===(id==='all')&&
+      a.sfxOn===(id!=='mute')&&await evaluate(`document.querySelector('#sound').dataset.mode==='${id}'&&
+      document.querySelector('#sound').getAttribute('aria-label')==='♪ ${label}'&&
+      [...document.querySelectorAll('#soundModes button')].every(b=>b.getAttribute('aria-pressed')===String(b.dataset.id==='${id}'))`))
+  }
+  await click('#menu')
+  const drawer=await evaluate(`!document.querySelector('#drawer').inert&&
+    document.querySelector('#menu').getAttribute('aria-expanded')==='true'&&
+    ['modes','weather','restart','soundModes','switches','allOn','allOff','tiers','telemetryDetail'].every(id=>document.querySelector('#drawer #'+id))`)
+  await click('#soundModes [data-id=sfx]')
+  check('drawerSound',(await state()).soundMode==='sfx'&&await evaluate("document.querySelector('#sound').dataset.mode==='sfx'"))
+  check('mute',(await run('c.setMuted(true)')).audio.muted)
+  check('restoreSound',(await run('c.setMuted(false)')).soundMode==='sfx')
+  check('soundModes',(await run("c.setSoundMode('all');c.setSoundMode('invalid')")).soundMode==='all')
+  await down(9,400);await up(9,400)
+  check('hudDrawer',drawer&&!(await state()).drawerOpen)
+  await click('#menu');await click('#menu')
+  check('menuToggle',!(await state()).drawerOpen)
+  await click('#menu');await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'})
+  check('escape',!(await state()).drawerOpen)
+  const morph={}
+  for(const b of biomes){
+    const audio=(await run('c.teleport({s:'+(b.start+400)+'})')).audio.music,m=musicStates[b.id]
+    morph[b.id]=[audio.bpm,audio.cutoff,audio.arpOctave]
+    assert.equal(audio.biome,b.id)
+    assert.deepEqual(morph[b.id],[m.bpm,m.cutoff,m.arpOctave])
+  }
+  check('musicBiomeMorph',new Set(Object.values(morph).map(a=>a[0])).size===4,morph)
+  for(const b of biomes){
+    const left=await run('c.restart();c.teleport({s:'+(b.start-1)+',alt:6,speed:24})')
+    const right=await advance(.1)
+    const shift=Math.hypot(left.x-right.x,left.z-right.z)
+    check('gate'+b.id,left.biome!==right.biome&&right.biome===b.id&&Math.abs(shift-2.4)<.01&&
+      !left.biomeToast&&right.biomeToast?.text==='进入 · '+b.name&&right.speed===24&&
+      left.biomeMix<.5&&right.biomeMix>.5&&right.biomeMix-left.biomeMix<.01,{shift,mix:right.biomeMix})
+  }
+  const before=await run('c.restart();c.teleport({s:1144,speed:30})')
+  const after=await advance(.4)
+  const start=resolvePalette('neon'),end=resolvePalette('abyss')
+  check('biomeTransition',before.biome==='neon'&&after.biome==='abyss'&&before.biomeMix<.5&&after.biomeMix>.5&&
+    after.biomeMix-before.biomeMix<.05&&after.palette.density>start.density&&after.palette.density<end.density,
+    [before.biomeMix,after.biomeMix])
+  const toast=await evaluate("!document.querySelector('#biomeToast').hidden&&document.querySelector('#biomeToast').textContent")
+  const expired=await advance(2.9)
+  check('biomeToast',!before.biomeToast&&after.biomeToast.visible&&toast==='进入 · 深海穹顶'&&
+    !expired.biomeToast.visible&&await evaluate("document.querySelector('#biomeToast').hidden"),toast)
+  check('radarBiomes',new Set(expired.radarColors).size===4&&expired.biomes.length===4&&
+    await evaluate("document.querySelector('#radar').width===136"),expired.radarColors)
+  check('orbitalDry',!(await run('c.teleport({s:3610,alt:2,speed:30});c.advance(.5)')).wakeParticles)
+  check('solarisWake',(await run('c.teleport({s:2520,alt:2,speed:30});c.advance(.5)')).wakeParticles>0)
   await run('c.restart()')
   for(const [id,sign] of [['rise',1],['fall',-1]]){
     const p=await center('#'+id),before=await state()
@@ -91,8 +167,8 @@ export async function controls({send,evaluate,configure,metrics,hero}){
     await key('keyDown',code);s=await state();await key('keyUp',code)
     check(code,s.turbo===2&&s.turboCharge===0)
   }
-  await click('#eye')
-  check('hidden',(await state()).hudHidden&&await evaluate(`['header','footer','#race','#radar','#tools'].every(q=>getComputedStyle(document.querySelector(q)).visibility==='hidden')`))
+  await click('#menu');await click('#eye')
+  check('eyeHidden',(await state()).hudHidden&&!(await state()).drawerOpen&&await evaluate(`['header','#joystick','#telemetry','#drawer','#radar','#tools','#toast','#biomeToast'].every(q=>getComputedStyle(document.querySelector(q)).visibility==='hidden')`))
   await down(99,636);await drag(50,601);await up(50,601)
   s=await state()
   check('restore',!s.hudHidden&&!s.axes.x&&s.turbo===2)
@@ -100,7 +176,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   check('burstWake',s.wakeParticles>0&&s.burstParticles>0&&s.combo===1,{wake:s.wakeParticles,burst:s.burstParticles})
   s=await run('c.teleport({alt:12});c.advance(1)')
   check('wakeFade',!s.wakeParticles&&!s.burstParticles)
-  await click('#restart')
+  await click('#menu');await click('#restart')
   s=await state()
   check('restart',s.alt===6.5&&s.lapCount===1&&[s.s,s.speed,s.lateral,s.score,s.combo,s.ringIndex,s.turboCharge,s.lapTime].every(v=>v===0))
   await key('keyDown','KeyW');await key('keyDown','ArrowRight');s=await advance(.6)
@@ -108,11 +184,14 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   check('steering',s.roll<0&&s.s>0&&s.lateral>0&&s.fov>58)
   await key('keyDown','KeyS');const slower=await advance(.2);await key('keyUp','KeyS')
   check('braking',slower.speed<s.speed)
+  const under=await run('c.teleport({s:775,lateral:0,alt:8,speed:60});c.advance(.8)')
+  check('underpass',under.s>812&&under.collision.count===0)
+  await run('c.restart()')
   const collision=await run('c.teleport({s:775,lateral:0,alt:20,speed:120});c.advance(.2)')
   const clear=await advance(1)
   check('bridge',collision.collision.count>0&&clear.s>810,{impact:collision.collision.impact,exit:clear.s})
   await run('c.restart()')
-  await click('#modes [data-id=orbit]')
+  await click('#menu');await click('#modes [data-id=orbit]');await click('.close')
   const orbit=await configure('')
   await down(115,300);await drag(240,330);await up(240,330)
   await send('Input.dispatchMouseEvent',{type:'mouseWheel',x:222,y:310,deltaY:-300,deltaX:0})
@@ -131,14 +210,16 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   await touch('touchEnd',[])
   await send('Emulation.setTouchEmulationEnabled',{enabled:false})
   check('pinch',radius(pinched)<radius(rotated)-.5,radius(pinched))
-  await click('#modes [data-id=drive]')
+  await click('#menu');await click('#modes [data-id=drive]')
   await click('#weather [data-id=rain]')
   check('rain',(await state()).weather==='rain')
   await click('#weather [data-id=dusk]')
   check('dusk',(await state()).weather==='dusk')
   await click('#weather [data-id=morning]')
-  await click('#open')
-  const scroll=await evaluate("document.querySelector('#panel').scrollHeight-document.querySelector('#panel').clientHeight")
+  await click('#switches [data-id=volumetric]')
+  check('switchClick',!(await state()).toggles.volumetric)
+  await click('#switches [data-id=volumetric]')
+  const scroll=await evaluate("document.querySelector('#drawer').scrollHeight-document.querySelector('#drawer').clientHeight")
   check('drawer',(await state()).drawerOpen&&scroll<=1,scroll)
   await click('#tiers [data-id=low]')
   s=await configure('')
@@ -151,7 +232,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   await click('#allOn');await click('.close')
   check('allOn',!(await state()).drawerOpen&&Object.values((await state()).toggles).every(Boolean))
   const baseline=await configure(hero)
-  check('balanced',baseline.dpr===1.5&&baseline.drawCalls<=150&&baseline.triangles<=450000)
+  check('balanced',baseline.dpr===1.5&&baseline.drawCalls<=150&&baseline.triangles<=450000,[baseline.dpr,baseline.drawCalls,baseline.triangles])
   await evaluate(`window.readPixels=()=>{
     const el=document.querySelector('#view'),gl=el.getContext('webgl2')
     const p=new Uint8Array(el.width*el.height*4)
@@ -175,15 +256,26 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   await run(hero)
   for(const w of [360,390,430])await layout(w)
   await layout(844,390)
+  await click('#menu')
+  await click('#tiers [data-id=low]')
+  await click('#allOff')
+  const landscape=await state()
+  check('landscapeDrawer',landscape.quality==='low'&&Object.values(landscape.toggles).every(v=>!v)&&await evaluate(`(()=>{
+    const d=document.querySelector('#drawer'),r=d.getBoundingClientRect()
+    return r.top>=0&&r.bottom<=innerHeight&&d.scrollHeight>d.clientHeight&&d.scrollTop>0
+  })()`))
+  await click('#menu')
+  await run("c.setAllTechniques(true);c.setQuality('balanced')")
   await metrics(true)
-  s=await run(`c.restart();for(let i=0;i<20;i++){
+  s=await run(`c.restart();for(let i=0;i<c.state().ringsTotal;i++){
     const r=c.state().nextRing
     c.teleport({s:r.s-4,lateral:r.lateral,alt:r.alt,speed:25});c.advance(.32)
   }`)
-  check('lap',s.lapCount===2&&s.score===21000&&s.records.laps===1&&s.armed.every(Boolean)&&
+  check('lap',s.lapCount===2&&s.score===40600&&s.records.laps===1&&s.armed.every(Boolean)&&
     await evaluate("!document.querySelector('#toast').hidden"),s.records)
   await click('#toast button')
   check('toastRestart',(await state()).score===0)
+  await run("c.setSoundMode('mute')")
   await evaluate('window.beforeCityReload=true')
   await send('Page.reload',{ignoreCache:true})
   const deadline=Date.now()+90000
@@ -192,7 +284,7 @@ export async function controls({send,evaluate,configure,metrics,hero}){
   }
   check('reload',await evaluate("!window.beforeCityReload&&!!window.__city"))
   const restored=await state()
-  check('persistence',restored.records.bestLapMs===s.records.bestLapMs&&restored.records.highScore===21000&&restored.audio.muted)
+  check('persistence',restored.records.bestLapMs===s.records.bestLapMs&&restored.records.highScore===40600&&restored.audio.muted)
   console.log('Controls passed',result.passed)
   return result
 }

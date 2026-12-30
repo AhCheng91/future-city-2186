@@ -1,20 +1,16 @@
 import * as T from 'three'
-import { weather, defaultWeather } from '../pure/weather.js'
+import {defaultWeather} from '../pure/weather.js'
+import {biomes,sampleBiome,blendPalette,resolvePalette,ease} from '../pure/biomes.js'
 
-function palette(id) {
-  const result = {}
-  for (const [key, v] of Object.entries(weather[id])) {
-    if (key === 'name') continue
-    result[key] = typeof v === 'string' ? new T.Color(v) : +v
+export function createSky(scene,renderer){
+  let climate=defaultWeather,progress=1
+  const state={},base={},rgb=new T.Color()
+  for(const [k,v] of Object.entries(resolvePalette('neon'))){
+    state[k]=Array.isArray(v)?new T.Color():v
+    base[k]=Array.isArray(v)?new T.Color():v
   }
-  return result
-}
-const skies = Object.keys(weather)
-export function createSky(scene, renderer) {
-  let from = defaultWeather, to = from, progress = 1
-  const palettes = skies.map(palette)
-  const state = palette(to), base = palette(from), keys = Object.keys(state)
   const u = {
+    time:{value:0},stars:{value:0},aurora:{value:0},cloudSea:{value:0},
     topColor:{value:state.zenith}, air:{value:state.sky}, horizon:{value:state.horizon},
     sun:{value:state.sun}, dir:{value:new T.Vector3()}, rain:{value:0}, haze:{value:1}, bake:{value:0},
   }
@@ -29,24 +25,64 @@ export function createSky(scene, renderer) {
     fragmentShader:`
       varying vec3 v;
       uniform vec3 topColor,air,horizon,sun,dir;
-      uniform float rain,haze,bake;
-      float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
+      uniform float rain,haze,bake,stars,aurora,cloudSea,time;
+      float hash(vec2 p){
+        vec3 p3=fract(p.xyx*vec3(.1031,.11369,.13787));
+        p3+=dot(p3,p3.yzx+19.19);
+        return fract((p3.x+p3.y)*p3.z);
+      }
       float noise(vec2 p){
         vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
                    mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
       }
+      float fbm(vec2 p){
+        return .5*noise(p)+.27*noise(p*2.13)+.15*noise(p*4.36)+.08*noise(p*9.41);
+      }
       void main(){
         vec3 d=normalize(v);
         float h=max(0.,d.y), dist=length(d-dir);
-        vec3 col=mix(horizon*1.06,air,smoothstep(.06,.31,h));
-        col=mix(col,topColor,smoothstep(.24,.86,h));
-        vec2 c=d.xz/(h+.065)*vec2(3.,6.);
-        float cloud=noise(c)*.55+noise(c*2.35)*.28+noise(c*6.)*.17;
-        col=mix(col, horizon*1.3, smoothstep(.46,.77,cloud)*.54*smoothstep(.06,.45,h));
+        vec3 col=mix(horizon,air,smoothstep(.015,.265,h));
+        col=mix(col,topColor,smoothstep(.16,.65,h));
+        vec2 c=d.xz/(h+.065)*vec2(3.,6.)+time*.008;
+        float cloud=fbm(c);
+        col=mix(col,horizon*1.15,smoothstep(.49,.79,cloud)*(.27+.45*cloudSea)*smoothstep(.05,.24,h)*(1.-smoothstep(.24,.55,h)));
         col+=haze*horizon*.24*exp(-h*12.);
-        col+=sun*(1.-rain*.92)*(.017/(.018+dist)+.95*exp(-dist*21.)+15.*(1.-smoothstep(.024,.025,dist)));
-        col+=rain*step(.997,hash(floor(d.xy*960.)))*smoothstep(.15,.6,h)*1.4;
+        col+=sun*(1.-rain*.92)*(1.-cloudSea*.81)*(.012/(.018+dist)+.84*exp(-dist*17.)+12.*(1.-smoothstep(.027-.019*cloudSea,.029-.019*cloudSea,dist)));
+        if(stars>0.){
+          vec2 cell=d.xz/(1.+d.y*.6)*530.;
+          float seed=hash(floor(cell));
+          float spark=1.-smoothstep(.015,.29,length(fract(cell)-.5));
+          col+=stars*step(.954,seed)*spark*(2.+sin(time*1.3+seed*251.))*smoothstep(.03,.32,h);
+        }
+        if(aurora>0.){
+          float x=atan(d.x,d.z);
+          vec2 p=d.xz*3.+vec2(time*.026,h*.8+time*.036);
+          float q=fbm(p),k=fbm(p*2.3+2.);
+          float y=h-.115-.18*q-.074*sin(7.*x+q*4.+time*.21);
+          float streaks=.28+.72*noise(d.xz*225.+vec2(q*4.-h*14.,time*.15));
+          float curtain=smoothstep(-.018,.016,y)*exp(-max(0.,y)*(10.+6.*k));
+          col+=aurora*mix(vec3(.015,1.38,.81),vec3(.88,.09,1.46),smoothstep(.28,.75,k+y*2.))*
+            (curtain*streaks+.46*exp(-abs(y+.06*k)*57.)+.12*exp(-abs(y-.16)*18.)*streaks);
+        }
+        if(cloudSea>0.){
+          vec3 pole=normalize(vec3(-1.,.25,.24));
+          float rad=length(d-pole)/.108;
+          if(rad<1.42){
+            vec3 axis=normalize(cross(pole,vec3(0.,1.,0.)));
+            vec2 uv=vec2(dot(d,axis),dot(d,cross(axis,pole)))/.108;
+            float z=sqrt(max(0.,1.-rad*rad));
+            float lit=max(0.,dot(vec3(uv,z),normalize(vec3(1.,.53,-.48))));
+            float bands=fbm(vec2(uv.x*.73,uv.y*19.+uv.x*4.));
+            vec3 moon=vec3(.039,.046,.183)+lit*vec3(.88,1.65,2.4)*(.48+bands*.68);
+            col=mix(col,moon,(1.-smoothstep(.97,1.,rad))*.91*cloudSea);
+            col+=cloudSea*vec3(.24,.44,1.)*exp(-abs(rad-.99)*19.);
+          }
+          float bank=fbm(vec2(d.x*11.+time*.015,d.z*12.+h*21.));
+          float rim=1.-smoothstep(.013,.115,h+.095-bank*.21);
+          vec3 silver=mix(air*.62,horizon*.85,bank);
+          col=mix(col,silver*1.36,cloudSea*rim);
+        }
         if(bake>.5){
           // Angular skyline cards for contrast in polished vehicle panels.
           float a=atan(d.x,d.z)*8.;
@@ -57,7 +93,10 @@ export function createSky(scene, renderer) {
             col+=step(.945,fract(a))*mix(horizon*2.,neon*3.,rain);
             col+=step(.9,fract(h*42.))*mix(air*.25,neon,rain);
           }
-          if(d.y<0.) col=air*.12;
+          if(d.y<0.)col=air*.12;
+          col+=vec3(1.8,2.7,3.6)*smoothstep(.51,.84,d.y);
+          col+=vec3(3.1,4.3,5.)*exp(-abs(d.y-.42)*53.);
+          col+=vec3(.25,.94,1.53)*exp(-abs(abs(d.x)-.62)*26.);
           // Softbox-like gaps between the towers, also seen across the curved glass.
           float slit=abs(d.x+.21+d.y*.19);
           col+=mix(vec3(2.6,3.8,5.2),vec3(.18,1.5,3.8),rain)*exp(-slit*28.)*smoothstep(.12,.4,d.y);
@@ -70,63 +109,63 @@ export function createSky(scene, renderer) {
   }))
   dome.frustumCulled = false
   dome.renderOrder = 5
-  const setValues = (dest, a, b, t) => {
-    for (let i=0; i<keys.length; ++i) {
-      const k = keys[i]
-      if (typeof dest[k] === 'number') dest[k] = T.MathUtils.lerp(a[k], b[k], t)
-      else dest[k].lerpColors(a[k],b[k],t)
+  const keys=Object.keys(state)
+  function apply(p,t=1,frame={tx:0,tz:-1,nx:1,nz:0}){
+    for(const k of keys){
+      if(Array.isArray(p[k])){
+        rgb.setRGB(...p[k],T.SRGBColorSpace)
+        state[k].lerpColors(base[k],rgb,t)
+      }else state[k]=T.MathUtils.lerp(base[k],p[k],t)
     }
+    u.dir.value.set(frame.tx+state.sunX*frame.nx,state.sunY,frame.tz+state.sunX*frame.nz).normalize()
+    for(const k of ['rain','stars','aurora','cloudSea'])u[k].value=state[k]
   }
-  function apply(a, b, t) {
-    setValues(state,a,b,t)
-    u.dir.value.set(state.sunX,state.sunY,-1).normalize()
-    u.rain.value=state.rain
-  }
-  const studio = new T.Scene()
+  const studio=new T.Scene()
   studio.add(dome)
   u.bake.value=1
-  const generator = new T.PMREMGenerator(renderer)
-  const maps = palettes.map(p => {
-    apply(p,p,0)
-    return generator.fromScene(studio).texture
+  const generator=new T.PMREMGenerator(renderer)
+  const maps=biomes.map(b=>{
+    apply(resolvePalette(b.id))
+    return generator.fromScene(studio,0,1,100,{size:128}).texture
   })
   generator.dispose()
   u.bake.value=0
   scene.add(dome)
-  const light = new T.DirectionalLight()
-  const hemi = new T.HemisphereLight()
-  const rim = new T.PointLight(0x7ae5ff,30,14)
+  const light=new T.DirectionalLight(),hemi=new T.HemisphereLight(),rim=new T.PointLight(0x7ae5ff,30,14)
   scene.add(light,hemi,rim)
-  const nextMap={value:maps[0]}, fade={value:0}
-  function change(id, instant) {
-    if (!skies.includes(id) || id === to) return
-    setValues(base,state,state,0)
-    from = progress < .5 ? from : to
-    to = id
-    progress = instant ? 1 : 0
+  const nextMap={value:maps[0]},fade={value:0}
+  function change(id,instant){
+    if(id===climate)return
+    for(const k of keys){
+      if(typeof state[k]==='number')base[k]=state[k]
+      else base[k].copy(state[k])
+    }
+    climate=id;progress=instant?1:0
   }
-  function update(dt, flags, car) {
+  function update(dt,flags,car,time){
     progress=Math.min(1,progress+dt/1.12)
-    const t=progress*progress*(3-2*progress)
-    const end=skies.indexOf(to)
-    apply(base,palettes[end],t)
-    scene.environment=flags.pbr ? maps[t===1 ? end : skies.indexOf(from)] : null
+    const sample=sampleBiome(car.s)
+    apply(blendPalette(sample,climate),ease(progress),car)
+    u.time.value=time
+    scene.environment=flags.pbr?maps[sample.from]:null
     scene.environmentIntensity=state.env
-    nextMap.value=maps[end]
-    fade.value=t===1 ? 0 : t
+    nextMap.value=maps[sample.to]
+    fade.value=ease(sample.mix)
     renderer.toneMappingExposure=state.exposure
     u.haze.value=+flags.atmosphere
     light.color.copy(state.sun)
     light.intensity=state.direct
-    light.position.set(-.58+state.sunX, state.sunY+.38, -.74)
+    light.position.copy(u.dir.value)
+    light.position.x-=.54*car.nx;light.position.z-=.54*car.nz;light.position.y+=.48
     hemi.color.copy(state.ambient)
     hemi.groundColor.copy(state.ground)
     hemi.intensity=state.fill
-    rim.position.set(car.x+3,car.y+3,car.z+2)
-    rim.intensity=16+state.rain*48
+    rim.position.set(car.x+3*car.nx-2*car.tx,car.y+3,car.z+3*car.nz-2*car.tz)
+    rim.color.copy(state.beam)
+    rim.intensity=22+state.rain*48
     return state
   }
-  return { update, change, nextMap, fade }
+  return {update,change,nextMap,fade}
 }
 
 // Three r188 stores PMREM in a filtered cube with roughness along its mip levels.

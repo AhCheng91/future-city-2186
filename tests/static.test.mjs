@@ -18,7 +18,7 @@ test('纯逻辑无渲染或浏览器依赖',()=>{
 const sources={
   'world/volumetric':['AdditiveBlending','ShaderMaterial','noise'],
   'world/textures':['MeshStandardMaterial','CanvasTexture','normalMap','roughnessMap','metalnessMap','emissiveMap','SRGBColorSpace'],
-  'world/sky':['PMREMGenerator','fromScene','scene.environment'],
+  'world/sky':['PMREMGenerator','fromScene','aurora','stars','biome','scene.environment'],
   'world/water':['fragmentShader','reflection','ripples'],
   'fx/planarReflection':['WebGLRenderTarget','mirror','renderer.render'],
   'fx/atmosphere':['FogExp2','level','haze'],
@@ -30,28 +30,28 @@ for(const [file,terms] of Object.entries(sources))test(file+' 技术关键实现
 })
 test('开关和画质 UI 文案',()=>{
   const content=read('index.html')+read('src/ui/inspector.js')
-  for(const word of ['体积光','PBR 材质','平面反射','大气透视','电影景深','流畅','均衡','极致','流畅档已关闭'])assert.ok(content.includes(word))
+  for(const word of ['体积光','PBR 材质','平面反射','大气透视','电影景深','流畅','均衡','极致','流畅档已关闭','全开','仅音效','静音'])assert.ok(content.includes(word))
 })
 test('源码无远程资源和外部图片加载',()=>{
   for(const f of readdirSync('src',{recursive:true})){
     if(!/\.(css|js)$/.test(f))continue
     const s=read('src/'+f)
     assert.doesNotMatch(s,remote)
-    assert.doesNotMatch(s,/TextureLoader|ImageLoader|fetch\(/)
+    assert.doesNotMatch(s,/TextureLoader|ImageLoader|XMLHttpRequest|AudioLoader|fetch\(/)
   }
 })
 test('版本号与测试脚本',()=>{
   const pkg=JSON.parse(read('package.json'))
-  assert.equal(pkg.version,'2.0.0');assert.equal(pkg.scripts.test,'node --test tests/*.test.mjs')
+  assert.equal(pkg.version,'3.0.0');assert.equal(pkg.scripts.test,'node --test tests/*.test.mjs')
 })
 test('三种天气、飞行与壁纸按钮',()=>{
   const s=read('index.html')
-  for(const t of ['晴晨','雾霭黄昏','霓虹雨夜','▲ 上升','▼ 下降','⚡ 冲刺','↻ 重开','👁','🔊'])assert.ok(s.includes(t))
+  for(const t of ['晴晨','雾霭黄昏','霓虹雨夜','▲ 上升','▼ 下降','⚡ 冲刺','↻ 重开','👁','♪'])assert.ok(s.includes(t))
   assert.match(s,/id="fps">--/);assert.doesNotMatch(s,/<audio/i)
 })
 test('音频与持久存储',()=>{
   const s=read('src/audio/soundscape.js')
-  for(const t of ['AudioContext','DynamicsCompressorNode','localStorage'])assert.ok(s.includes(t))
+  for(const t of ['AudioContext','DynamicsCompressorNode','createDelay','createOscillator','localStorage'])assert.ok(s.includes(t))
 })
 test('源码、脚本与测试串安全审计',()=>{
   const banned=new RegExp(['s'+'k'+'-', 'TO'+'DO'].join('|'))

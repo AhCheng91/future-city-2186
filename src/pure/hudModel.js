@@ -6,3 +6,5 @@ export function formatTime(seconds){
 }
 export const hudState=(hidden,action)=>action==='restore'?false:action==='toggle'?!hidden:hidden
 export const toastVisible=(start,t)=>start!=null&&t>=start&&t-start<2.6
+export const biomeToastVisible=toastVisible
+export const biomeToastText=name=>'进入 · '+name

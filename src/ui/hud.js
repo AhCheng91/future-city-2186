@@ -1,5 +1,6 @@
-import {formatFps,formatTime,toastVisible} from '../pure/hudModel.js'
-import {rings,ringGuide} from '../pure/rings.js'
+import {formatFps,formatTime,toastVisible,biomeToastText,biomeToastVisible} from '../pure/hudModel.js'
+import {rings} from '../pure/rings.js'
+import {nextMode} from '../pure/audioModel.js'
 import {canTurbo} from '../pure/turbo.js'
 import {radar} from './radar.js'
 const el=id=>document.getElementById(id)
@@ -8,30 +9,29 @@ const score=n=>n.toLocaleString('zh-CN')
 export function hud(){
   const drawRadar=radar(),turbo=el('turbo'),toast=el('toast')
   const stats={fps:null,drawCalls:0,triangles:0}
-  let elapsed=0,frames=0,start=null,alt=-1
+  let elapsed=0,frames=0,start=null,alt=-1,entry=null
   function render(dt,info,force){
     stats.drawCalls=info.calls;stats.triangles=info.triangles
     if(dt>0){elapsed+=dt;frames++}
     if(elapsed>=.5||force){
       if(elapsed>=.5){stats.fps=frames/elapsed;frames=elapsed=0}
-      print('fps',formatFps(stats.fps));print('calls',info.calls)
-      print('tris',(info.triangles/1000).toFixed(1)+'k')
+      const fps=formatFps(stats.fps)
+      print('fps',fps)
+      print('telemetryDetail',fps+' FPS · '+info.calls+' calls · '+Math.round(info.triangles/1000)+'k tris')
     }
   }
   function update(car,g,time,force){
-    print('speed',String(Math.round(car.speed*3.6)).padStart(3,'0'))
-    el('speedometer').style.setProperty('--power',Math.max(4,car.speed/1.2)+'%')
+    print('speed',Math.round(car.speed*3.6))
     if(force||Math.abs(car.alt-alt)>.55)alt=Math.round(car.alt)
     print('altitude',alt);el('height').classList.toggle('low',car.alt<4.5)
     print('passed',g.ringsPassed+'/'+rings.length);print('combo','×'+g.combo)
-    print('score',score(g.score)+' 分');print('timer',formatTime(g.lapTime))
-    el('comboTrack').firstChild.style.transform='scaleX('+g.comboTimer/12+')'
-    const guide=ringGuide(car,rings[g.ringIndex])
-    print('distance',Math.round(guide.distance))
-    el('direction').style.transform='rotate('+guide.angle+'rad)'
+    print('score',score(g.score)+' 分');print('timer',formatTime(g.lapTime).slice(0,-2))
+    const notice=el('biomeToast')
+    notice.hidden=!biomeToastVisible(entry,time)
+    if(!notice.hidden)notice.style.opacity=Math.min(1,(time-entry+.02)/.25,(entry+2.6-time)/.36)
     turbo.classList.toggle('ready',canTurbo(g.turboCharge))
     turbo.classList.toggle('running',g.turbo>0)
-    turbo.style.setProperty('--charge',g.turboCharge+'%')
+    turbo.style.setProperty('--charge',g.turboCharge)
     turbo.setAttribute('aria-label','⚡ 冲刺 '+g.turboCharge+'%')
     toast.hidden=!toastVisible(start,time)
     if(!toast.hidden)toast.style.opacity=Math.min(1,(start+2.6-time)/.29)
@@ -46,12 +46,16 @@ export function hud(){
   function bind(api){
     el('restart').onclick=toast.querySelector('button').onclick=api.restart
     el('eye').onclick=()=>api.setHudHidden(true)
-    el('mute').onclick=()=>api.setMuted(!api.state().audio.muted)
+    el('sound').onclick=()=>api.setSoundMode(nextMode(api.state().soundMode))
     turbo.onclick=()=>{
       if(!api.triggerTurbo()){
         turbo.classList.remove('empty');void turbo.offsetWidth;turbo.classList.add('empty')
       }
     }
   }
-  return {stats,render,update,complete,bind,clear(){start=null;alt=-1;toast.hidden=true}}
+  return {stats,render,update,complete,bind,
+    enter(name,t){entry=t;print('biomeToast',biomeToastText(name))},
+    notice(t){return entry===null?null:{text:el('biomeToast').textContent,visible:biomeToastVisible(entry,t)}},
+    dismiss(){entry=null;el('biomeToast').hidden=true},
+    clear(){this.dismiss();start=null;alt=-1;toast.hidden=true}}
 }

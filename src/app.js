@@ -7,7 +7,7 @@ import { damp, chaseFov } from './pure/camera.js'
 import { createSky } from './world/sky.js'
 import { materials } from './world/textures.js'
 import { buildCity } from './world/city.js'
-import { monorail } from './world/monorail.js'
+import {biomes,biomeAt,sampleBiome,blendPalette} from './pure/biomes.js'
 import { hoverCar } from './world/hoverCar.js'
 import { airTraffic } from './world/traffic.js'
 import { canal } from './world/water.js'
@@ -22,7 +22,7 @@ import { inspector } from './ui/inspector.js'
 import { bars } from './ui/bars.js'
 import { hud } from './ui/hud.js'
 
-import { point,sample,L,districtAt,districts,deltaS } from './pure/circuit.js'
+import { point,sample,L,deltaS } from './pure/circuit.js'
 import { hudState } from './pure/hudModel.js'
 import { race,rings,checkRings,tickRace,ringGuide,nextIndex } from './pure/rings.js'
 import { triggerTurbo } from './pure/turbo.js'
@@ -39,7 +39,7 @@ export function App(capture){
   renderer.info.autoReset=false
   const world=new T.Scene(), camera=new T.PerspectiveCamera(58,1,.22,3100)
   const layout=cityLayout(), sky=createSky(world,renderer), lib=materials(sky)
-  const city=buildCity(world,layout,lib), train=monorail(world,layout.track,lib)
+  const city=buildCity(world,layout,lib)
   const vehicles=airTraffic(world,layout.lanes,lib), player=hoverCar(world,lib)
   const water=canal(world), fog=atmosphere(world), shafts=volumetric(world), drops=rain(world)
   const energy=gates(world), spray=wake(world), audio=soundscape()
@@ -61,6 +61,8 @@ export function App(capture){
     prior.travel=car.travel;prior.s=car.s;prior.alt=car.alt;prior.lateral=car.lateral
     tickRace(game,dt);energy.step(dt)
     const impact=drive.step(dt,clock,game)
+    const biome=biomeAt(car.s)
+    if(biome!==biomeAt(prior.s))meter.enter(biome.name,clock)
     if(impact)audio.thud(impact)
     const event=checkRings(game,prior,car)
     if(event?.hit){
@@ -120,11 +122,11 @@ export function App(capture){
         point(car.s+6,3,1.15,camFrame);point(car.s+165,0,18,farFrame)
         camera.position.copy(camFrame);camera.lookAt(look.copy(farFrame))
       }else{
-        camera.position.set(210,narrow?1440:1020,narrow?420:980)
-        camera.lookAt(look.set(210,0,0))
+        camera.position.set(330,narrow?2110:1620,narrow?620:1440)
+        camera.lookAt(look.set(330,0,0))
       }
     }else{
-      const high=followAlt/55
+      const high=followAlt/58
       let back=narrow?10.6:9.35
       let height=followAlt+3.95+high*2.65
       // Keep the camera on the same side of a deck until the tail clears it.
@@ -148,7 +150,7 @@ export function App(capture){
       sample(car.s+17,camFrame)
       const curve=Math.atan2(camFrame.tx*car.nx+camFrame.tz*car.nz,camFrame.tx*car.tx+camFrame.tz*car.tz)
       const tilt=Math.atan2(height-car.alt,back)
-      camera.rotation.set(-tilt+.245+high*.055,car.yaw-car.heading*.69-curve*.63,car.roll*.17,'YXZ')
+      camera.rotation.set(-tilt+.263+high*.127,car.yaw-car.heading*.69-curve*.63,car.roll*.17,'YXZ')
       fov=driveFov
     }
     if(moving<1){
@@ -162,7 +164,7 @@ export function App(capture){
   }
   function refresh(){
     if(!locked||dirtyPose)updateCamera(0)
-    audio.update(car,game,climate)
+    audio.update(car,game,climate,sampleBiome(car.s))
     meter.update(car,game,clock,true);dirty=true
   }
   function frame(now,once=false){
@@ -176,14 +178,14 @@ export function App(capture){
     }
     if(!locked||dirtyPose)updateCamera(dt)
     dirtyPose=false
-    const w=sky.update(dt,effective,car)
+    const w=sky.update(dt,effective,car,clock)
     lib.update(w,effective.pbr)
     fog(w,effective.atmosphere)
-    city(w,clock);train(w,clock);vehicles(w,clock);player.update(car,clock,car.power)
+    city(w,clock,car,game);vehicles(w,clock);player.update(car,clock,car.power)
     water.update(w,clock,car,game);shafts(w,clock,effective.volumetric);drops.update(w,clock,tiers[quality].rain)
     energy.draw(game,clock,size.y,effective.atmosphere?w.density:0)
     spray.draw(size.y)
-    audio.update(car,game,climate)
+    audio.update(car,game,climate,sampleBiome(car.s))
     renderer.info.reset()
     mirror.render(camera,effective.planarReflection)
     post.render(world,effective.dof,camera.position.distanceTo(player.root.position),car.speed,mode==='orbit')
@@ -194,18 +196,25 @@ export function App(capture){
   let locked=false,dirtyPose=false
   const present=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
   let ready, presenting=0
+  function environment(){
+    const {id,name}=biomeAt(car.s),sample=sampleBiome(car.s)
+    return {biome:id,biomeName:name,district:id,districtName:name,biomes:biomes.map(b=>b.id),
+      districts:biomes.map(b=>b.id),radarColors:biomes.map(b=>b.color),
+      biomeFrom:biomes[sample.from].id,biomeTo:biomes[sample.to].id,biomeMix:sample.mix,
+      biomeToast:hudHidden?null:meter.notice(clock),palette:blendPalette(sample,climate),
+      soundMode:audio.state().mode}
+  }
   const api={
     whenReady:()=>ready,
     state:()=>({mode,weather:climate,quality,toggles:flags.snapshot(),effective:{...effective},
       drawerOpen,...meter.stats,speed:car.speed,paused, fov:camera.fov,roll:car.roll,x:car.x,z:car.z,
       camera:camera.position.toArray(),time:clock,dpr:renderer.getPixelRatio(),
-      ...game,armed:game.armed.slice(),circuitLength:L,district:districtAt(car.s).id,districtName:districtAt(car.s).name,
-      districts:districts.map(d=>d.id),s:car.s,lateral:car.lateral,alt:car.alt,altitude:car.alt,vy:car.vy,pitch:car.pitch,
+      ...game,armed:game.armed.slice(),circuitLength:L,...environment(),s:car.s,lateral:car.lateral,alt:car.alt,altitude:car.alt,vy:car.vy,pitch:car.pitch,
       ringsTotal:rings.length,nextRing:rings[game.ringIndex],nextRingDistance:ringGuide(car,rings[game.ringIndex]).distance,
       collision:{...drive.physics.stats},wakeParticles:spray.count,burstParticles:energy.count,axes:{...drive.axes},
       hudHidden,audio:audio.state(),records:{...records}}),
     teleport(params){
-      drive.place(params)
+      drive.place(params);meter.dismiss();spray.reset()
       if(params.s!=null)game.ringIndex=nextIndex(car.s)
       followAlt=car.alt;driveFov=chaseFov(car.speed,game.boost,game.turbo)
       dirtyPose=true;refresh()
@@ -221,17 +230,13 @@ export function App(capture){
     },
     setHudHidden(v){
       hudHidden=!!v;drive.release()
-      for(const el of document.querySelectorAll('header,footer,#race,#tools,#toast'))el.inert=hudHidden
+      for(const el of document.querySelectorAll('#city > :not(#view,#drawer)'))el.inert=hudHidden
       if(hudHidden)api.setDrawer(false)
       document.body.classList.toggle('hud-hidden',hudHidden)
       dirty=true
     },
-    setMuted(v){
-      audio.setMuted(v)
-      const button=document.querySelector('#mute')
-      button.setAttribute('aria-pressed',!!v)
-      button.setAttribute('aria-label',v?'🔇 开启声音':'🔊 静音')
-    },
+    setSoundMode(id){audio.setMode(id);sync()},
+    setMuted(v){audio.setMuted(v);sync()},
     triggerTurbo(){
       if(mode!=='drive'||!triggerTurbo(game,car))return false
       audio.whoosh(true);refresh();return true
@@ -249,7 +254,7 @@ export function App(capture){
     },
     setTechnique(k,v){flags.set(k,v);sync()},
     setAllTechniques(v){flags.setAll(v);sync()},
-    setDrawer(v){drawerOpen=!!v;if(v)drive.release();sync()},
+    setDrawer(v){drawerOpen=!!v&&!hudHidden;if(v)drive.release();sync()},
     setSpeed(s){drive.setSpeed(s);driveFov=chaseFov(car.speed);dirty=true},
     setOrbit(params){api.setMode('orbit');orbit.set(params);moving=1;dirty=true},
     setCameraPose(name){
@@ -268,7 +273,6 @@ export function App(capture){
   }
   const drawBars=bars(api), drawPanel=inspector(api)
   if(capture)api.giveTurboCharge=n=>{game.turboCharge=Math.min(100,Math.max(0,n));refresh()}
-  api.setMuted(audio.state().muted)
   meter.bind(api)
   window.addEventListener('pointerdown',e=>{
     if(!hudHidden)return
@@ -277,7 +281,7 @@ export function App(capture){
   function sync(){
     effective=flags.effective(quality)
     document.querySelector('#tools').hidden=mode!=='drive'
-    drawBars(mode,climate);drawPanel(drawerOpen,quality,effective)
+    drawBars(mode,climate,audio.state().mode);drawPanel(drawerOpen,quality,effective)
     dirty=true
   }
   function tick(now){

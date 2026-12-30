@@ -1,3 +1,4 @@
+import {biomeAt,sectionWidth} from '../pure/biomes.js'
 import * as T from 'three'
 import {mulberry32} from '../pure/prng.js'
 
@@ -66,8 +67,9 @@ export function wake(scene){
   const spray=pool(scene,168,true)
   let rand=mulberry32(729),amount=0
   function step(dt,c){
+    if(!biomeAt(c.s).surface.water){spray.reset();amount=0;return}
     spray.step(dt)
-    if(c.alt>=4.5||c.speed<=6)return
+    if(c.alt>=4.5||c.speed<=6||Math.abs(c.lateral)>sectionWidth(c.s))return
     const power=Math.min(c.speed/42,1)*(4.5-c.alt)/2.7
     amount+=dt*(116+power*120)
     while(amount>=1){
